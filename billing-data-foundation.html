@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Billing data foundation</title>
+<meta name="claude:search" content="A guided eight-minute demo of a billing and fee data foundation. Simulated MCP source systems are connected, ingested into a lakehouse by an agent, checked for quality and classified, mastered into golden client records with human approval, governed in a catalog, and reported as KPIs with click-through lineage. Synthetic data. Resembles a data platform control room.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600..800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout idea: header, a six-stage stepper that is the demo script, one working surface per stage over shared state. */
+:root{
+  --bg:#F3F6FA; --panel:#FFFFFF; --ink:#0B1F3F; --muted:#56677F; --line:#D8E0EB; --brand:#07223F;
+  --accent:#C93A1E; --accent-soft:#FDEDE8; --blue:#1D5FBF; --blue-soft:#E4EEFB;
+  --teal:#0B7F78; --teal-soft:#DDF3F0; --violet:#5B3FBF; --violet-soft:#ECE8FA; --green:#17704F; --green-soft:#E1F3EA;
+  --warn:#8A5200; --warn-soft:#FFF1D6; --crit:#A8221A; --crit-soft:#FBE4E2;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A1627; --panel:#10213A; --ink:#E6EDF7; --muted:#9BADC7; --line:#223654; --brand:#061321;
+  --accent:#FF8466; --accent-soft:#3A1E19; --blue:#7FB2FF; --blue-soft:#14305A;
+  --teal:#5FD6CC; --teal-soft:#0F3633; --violet:#B7A4FF; --violet-soft:#2A2250; --green:#6FD3A6; --green-soft:#12362A;
+  --warn:#F2C06B; --warn-soft:#3B2D10; --crit:#FF9A92; --crit-soft:#401A18; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A1627; --panel:#10213A; --ink:#E6EDF7; --muted:#9BADC7; --line:#223654; --brand:#061321;
+  --accent:#FF8466; --accent-soft:#3A1E19; --blue:#7FB2FF; --blue-soft:#14305A;
+  --teal:#5FD6CC; --teal-soft:#0F3633; --violet:#B7A4FF; --violet-soft:#2A2250; --green:#6FD3A6; --green-soft:#12362A;
+  --warn:#F2C06B; --warn-soft:#3B2D10; --crit:#FF9A92; --crit-soft:#401A18; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 Inter,system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Montserrat,Inter,Arial,sans-serif;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
+header.top{background:var(--brand);color:#fff;padding:18px 0 0}
+.title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.title h1{font-size:25px;font-weight:700;line-height:1.15}
+.title .sub{color:#B9C8DD;font-size:14px;max-width:70ch;margin:6px 0 0}
+.brand{display:inline-block;background:#fff;border-radius:8px;padding:4px 10px;margin-bottom:10px;line-height:0}
+.brand img{height:34px;width:auto;display:block}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.05em;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.14);color:#fff}
+.btn-ghost{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
+.btn-ghost:hover{background:rgba(255,255,255,.12)}
+.btn-ghost[aria-pressed="true"]{background:#fff;color:var(--brand)}
+nav.steps{display:flex;gap:2px;margin-top:16px;overflow-x:auto}
+nav.steps button{flex:1 0 150px;text-align:left;background:transparent;border:0;border-bottom:3px solid transparent;color:#B9C8DD;padding:10px 12px}
+nav.steps button b{display:block;font-size:14px;color:#fff;font-weight:600}
+nav.steps button span{display:block;font-size:12px}
+nav.steps button .n{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:rgba(255,255,255,.18);font-size:12px;font-weight:700;margin-right:6px;color:#fff}
+nav.steps button[aria-current="step"]{border-bottom-color:#F15B40;background:rgba(255,255,255,.06)}
+nav.steps button.done .n{background:#2BB38A}
+main{padding:20px 0 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.pad{padding:16px 18px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.grid{display:grid;gap:16px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h2{font-size:18px;font-weight:700}
+h3{font-size:15px;font-weight:700}
+.muted{color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+.sh{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin-bottom:8px}
+.stagehead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:flex-start}
+.stagehead p{margin:4px 0 0;color:var(--muted);max-width:75ch}
+.agent{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.agent::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.a-mcp{background:var(--blue-soft);color:var(--blue)}
+.a-mat{background:var(--blue-soft);color:var(--blue)}
+.a-snow{background:var(--teal-soft);color:var(--teal)}
+.a-gold{background:var(--accent-soft);color:var(--accent)}
+.a-atl{background:var(--violet-soft);color:var(--violet)}
+.a-bi{background:var(--green-soft);color:var(--green)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.p-good{background:var(--green-soft);color:var(--green)}
+.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-crit{background:var(--crit-soft);color:var(--crit)}
+.p-blue{background:var(--blue-soft);color:var(--blue)}
+.p-mute{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.p-vio{background:var(--violet-soft);color:var(--violet)}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn:hover{filter:brightness(1.2)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;filter:none}
+.btn-acc{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .btn-acc{color:#1a0b07}
+.btn-line{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn-line:hover{background:var(--bg);filter:none}
+.btn-danger{background:transparent;color:var(--crit);border:1px solid var(--crit)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.banner{padding:12px 16px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);font-size:14px}
+.banner b{color:var(--warn)}
+.banner.ok{background:var(--green-soft);border-color:var(--green)}
+.banner.ok b{color:var(--green)}
+.empty{padding:26px 18px;text-align:center;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+pre,.mono{font:12.5px/1.5 var(--mono)}
+pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 11px/1 var(--mono);padding:4px 7px;border-radius:5px;background:var(--blue-soft);color:var(--blue)}
+.cards{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.src{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.src.on{border-color:var(--green)}
+.src ul{margin:0;padding-left:18px;font-size:13px}
+.log{list-style:none;margin:0;padding:0;font:12.5px/1.6 var(--mono);color:var(--muted)}
+.log li{animation:in .25s ease both}
+.log .tx{color:var(--ink)}
+@keyframes in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:var(--teal)}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.tile{padding:14px 16px;text-align:left;color:var(--ink);cursor:pointer;width:100%}
+.tile:hover{border-color:var(--blue)}
+.tile[aria-pressed="true"]{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft)}
+.tile b{display:block;font:700 28px/1.1 Montserrat,sans-serif;margin:4px 0 6px}
+.tile svg{display:block}
+.tile .tr{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.chain{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.node{flex:1 1 170px;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.node h3{font-size:13px;margin:4px 0}
+.node p{margin:0;font-size:13px;color:var(--muted)}
+.arr{align-self:center;color:var(--muted);font-weight:700}
+.aprv{padding:16px 18px;border-color:var(--accent)}
+.aprv.done{border-color:var(--line)}
+.aprv ul{margin:6px 0 10px;padding-left:20px;font-size:14px}
+.roles{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:48px}
+.err{color:var(--crit);font-size:13px;margin-top:4px}
+.notes{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 10px 10px 0;font-size:14px}
+.foot{display:flex;justify-content:space-between;gap:8px;margin-top:20px}
+.audit{list-style:none;margin:0;padding:0}
+.audit li{display:grid;grid-template-columns:80px 210px minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.audit li:last-child{border-bottom:0}
+@media (max-width:700px){.audit li{grid-template-columns:1fr;gap:2px}}
+.two{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.same{color:var(--green)}
+.diff{background:var(--warn-soft);border-radius:4px;padding:1px 5px}
+.rowbtn{background:none;border:0;padding:0;color:var(--blue);font-weight:600;text-align:left}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="title">
+      <div>
+        <div class="brand"><img src="bdf-coforge-logo.png" alt="Coforge" width="520" height="116"></div>
+        <h1>Billing data foundation</h1>
+        <p class="sub">Source systems connect over MCP. Coforge agents ingest, check, master, govern and report fee and billing data, with a person approving every change that matters.</p>
+      </div>
+      <div class="tools"><span class="tag">SYNTHETIC DATA</span><span class="tag">SIMULATED MCP</span><button class="btn-ghost" id="auditBtn" type="button" aria-pressed="false">Audit trail</button><button class="btn-ghost" id="reset" type="button">Reset demo</button></div>
+    </div>
+    <nav class="steps" id="steps" aria-label="Demo stages"></nav>
+  </div>
+</header>
+<main class="wrap" id="view"></main>
+
+<script>
+/* ============ Sample data (synthetic). No real client or vendor-internal systems. ============ */
+var CUTOFF='2026-12-11', INVOICED='2026-11-30';
+var D={
+ sf:[
+  {id:'001A',name:'Northwind Pension Fund',owner:'A. Rao',country:'US'},
+  {id:'001B',name:'Harbour Insurance Group',owner:'M. Chen',country:'GB'},
+  {id:'001C',name:'Meridian Foundation',owner:'L. Okafor',country:'US'},
+  {id:'001D',name:'Harbor Insurance Grp',owner:'M. Chen',country:'GB'},
+  {id:'001E',name:'Bluestone Capital Partners',owner:'S. Patel',country:'US'},
+  {id:'001F',name:'Cedar Health Trust',owner:'D. Weiss',country:'US'},
+  {id:'001G',name:'Orion Endowment Fund',owner:'J. Moreau',country:'FR'}],
+ ref:[
+  {ref:'R-9001',legal:'Northwind Pension Fund',type:'Pension fund',domicile:'US',sf:'001A'},
+  {ref:'R-9002',legal:'HARBOUR INSURANCE GRP',type:'Insurer',domicile:'GB',sf:'001B'},
+  {ref:'R-9003',legal:'Meridian Fdn',type:'Foundation',domicile:'US',sf:'001C'},
+  {ref:'R-9004',legal:'Bluestone Capital Ptnrs',type:'Asset manager',domicile:'US',sf:'001E'},
+  {ref:'R-9005',legal:'Cedar Health Trust',type:'Trust',domicile:'US',sf:'001F'},
+  {ref:'R-9006',legal:'Orion Endowment Fund',type:'Endowment',domicile:'FR',sf:'001G'}],
+ clm:[
+  {id:'K-201',client:'Northwind Pensions',sf:'001A',terms:'Tiered 40/35/30 bps',flat:null,eff:'2025-01-01'},
+  {id:'K-202',client:'Harbour Insurance Group',sf:'001B',terms:'28 bps flat',flat:28,eff:'2024-07-01'},
+  {id:'K-203',client:'Meridian Foundation',sf:'001C',terms:'55 bps flat',flat:55,eff:'2025-03-01'},
+  {id:'K-204',client:'Bluestone Capital Ptnrs',sf:'001E',terms:'45 bps flat',flat:45,eff:null},
+  {id:'K-205',client:'Cedar Health Trust',sf:'001F',terms:'38 bps flat',flat:38,eff:'2025-06-01'}],
+ txn:[
+  {acct:'NW-001',client:'NWIND PENSION',sf:'001A',ccy:'USD',aum:420e6,nav:'2026-12-11'},
+  {acct:'NW-002',client:'NWIND PENSION',sf:'001A',ccy:'EUR',aum:180e6,nav:'2026-12-11'},
+  {acct:'HB-101',client:'HARBOUR INS GRP',sf:'001B',ccy:'GBP',aum:960e6,nav:'2026-12-11'},
+  {acct:'HB-102',client:'Harbor Insurance Grp',sf:'001D',ccy:'USD',aum:140e6,nav:'2026-12-11'},
+  {acct:'MF-201',client:'MERIDIAN FDN',sf:'001C',ccy:'USD',aum:95e6,nav:'2026-12-11'},
+  {acct:'BS-301',client:'BLUESTONE CAP',sf:'001E',ccy:'USD',aum:210e6,nav:'2026-12-11'},
+  {acct:'CD-401',client:'CEDAR HEALTH TR',sf:'001F',ccy:'USD',aum:120e6,nav:'2026-12-08'},
+  {acct:'OR-501',client:'ORION ENDOW',sf:'001G',ccy:'EUR',aum:60e6,nav:'2026-12-11'},
+  {acct:'XX-999',client:'UNKNOWN HOLDINGS',sf:null,ccy:'USD',aum:18e6,nav:'2026-12-11'}],
+ snow:[
+  {id:'CHG0031',type:'Fee change request',client:'Northwind Pensions',sf:'001A',summary:'Move to 32 bps flat effective 2026-11-01',state:'Awaiting approval'},
+  {id:'REQ0114',type:'New account',client:'Harbor Insurance Group',sf:'001D',summary:'Open account HB-103, USD',state:'In progress'},
+  {id:'INC0420',type:'Incident',client:'n/a',sf:null,summary:'Overnight transaction feed slow',state:'Closed'}],
+ mail:[
+  {id:'M-77',sf:'001A',subject:'Northwind fee',body:'Please move Northwind Pension Fund to 32 bps from 1 Nov.',bps:32},
+  {id:'M-78',sf:'001B',subject:'Harbour new account',body:'Apply 26 bps to the new Harbour account, as discussed.',bps:26},
+  {id:'M-79',sf:'001F',subject:'Cedar invoice query',body:'Please call Jane Doe (jane.doe@example.com, +1 555 010 2233) about the Cedar invoice.',bps:null}],
+ bank:[
+  {id:'P-1',payer:'NORTHWIND PENSION FD',amount:181250,ref:'INV-2291'},
+  {id:'P-2',payer:'HARBOUR INS',amount:410667,ref:''},
+  {id:'P-3',payer:'MERIDIAN FDN',amount:43542,ref:'INV-2293'},
+  {id:'P-4',payer:'ORION ENDOW',amount:12000,ref:''}]
+};
+var SOURCES=[
+ {id:'sf',name:'Salesforce',kind:'CRM',desc:'Clients, relationship owners, countries',data:'sf',scopes:['read:accounts','read:contacts'],
+  tools:[['list_accounts','List client accounts','{"updated_since":"2026-12-01"}'],['get_account','Get one account','{"id":"001A"}'],['list_contacts','List contacts','{"account":"001A"}']]},
+ {id:'snow',name:'ServiceNow',kind:'Requests and incidents',desc:'Onboarding and fee change requests',data:'snow',scopes:['read:tickets'],
+  tools:[['list_change_requests','Open fee and account changes','{"state":"open"}'],['get_ticket','Get a ticket','{"id":"CHG0031"}'],['list_incidents','Recent incidents','{"days":7}']]},
+ {id:'ref',name:'Reference data',kind:'Reference',desc:'Legal entities, types, domiciles',data:'ref',scopes:['read:entities'],
+  tools:[['list_legal_entities','Legal entity reference','{}'],['list_fee_types','Fee type codes','{}'],['list_currencies','Currency codes','{}']]},
+ {id:'txn',name:'Transaction data',kind:'NAV and transactions',desc:'Accounts, NAV dates, balances, cash flows',data:'txn',scopes:['read:nav','read:transactions'],
+  tools:[['get_nav','NAV by account and date','{"as_of":"2026-12-11"}'],['list_transactions','Transactions','{"days":90}'],['list_cash_flows','Cash flows','{"days":90}']]},
+ {id:'clm',name:'Contract repository',kind:'Contracts',desc:'Fee agreements and amendments',data:'clm',scopes:['read:agreements'],
+  tools:[['list_fee_agreements','Fee agreements','{}'],['get_amendments','Amendments for a contract','{"id":"K-201"}']]},
+ {id:'mail',name:'Shared mailbox',kind:'Email',desc:'Ad hoc fee and account emails',data:'mail',scopes:['read:messages'],
+  tools:[['search_messages','Search messages','{"query":"fee","days":30}'],['get_message','Get a message','{"id":"M-77"}']]},
+ {id:'bank',name:'Bank and remittance',kind:'Cash',desc:'Payments and remittance references',data:'bank',scopes:['read:payments'],
+  tools:[['list_payments','Incoming payments','{"days":14}'],['get_remittance','Remittance advice','{"id":"P-1"}']]}
+];
+
+/* ============ State ============ */
+function fresh(){return {stage:'connect',conn:{},ingest:{running:false,done:false,rows:{},log:[]},fault:{status:null,log:[]},
+ golden:{running:false,built:false,log:[]},merged:false,feeChange:false,approvals:[],audit:[],knowledge:[],seq:1,sel:'001A',kpi:'dq',
+ viewed:{},audit_open:false}}
+var S=fresh();
+var STAGES=[
+ {id:'connect',t:'Connect sources',a:'MCP servers',c:'a-mcp',m:'about 1 min'},
+ {id:'ingest',t:'Ingest',a:'Coforge Matillion agent',c:'a-mat',m:'about 1 min'},
+ {id:'quality',t:'Quality and classification',a:'Coforge Snowflake agents',c:'a-snow',m:'about 1 min'},
+ {id:'golden',t:'Golden record',a:'Coforge golden-record agent',c:'a-gold',m:'about 2 min'},
+ {id:'govern',t:'Govern and catalog',a:'Coforge Atlan agent',c:'a-atl',m:'about 1 min'},
+ {id:'insights',t:'Insights',a:'Coforge BI agents',c:'a-bi',m:'about 2 min'}
+];
+
+/* ============ Helpers ============ */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function norm(s){return String(s).toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
+function dice(a,b){a=norm(a);b=norm(b);function bg(s){var m={};for(var i=0;i<s.length-1;i++){var k=s.slice(i,i+2);m[k]=(m[k]||0)+1}return m}
+ var A=bg(a),B=bg(b),i2=0,ta=0,tb=0,k;for(k in A)ta+=A[k];for(k in B)tb+=B[k];for(k in A)if(B[k])i2+=Math.min(A[k],B[k]);return ta+tb?2*i2/(ta+tb):0}
+function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function money(n){return n>=1e6?'$'+(n/1e6).toFixed(n>=1e8?0:1)+'M':'$'+Math.round(n).toLocaleString('en-US')}
+function usd(n){return '$'+Math.round(n).toLocaleString('en-US')}
+function ts(){return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function pill(t,c){return '<span class="pill '+c+'">'+esc(t)+'</span>'}
+function log(actor,kind,text){S.audit.unshift({t:ts(),actor:actor,kind:kind,text:text})}
+function srcById(id){return SOURCES.filter(function(s){return s.id===id})[0]}
+function allConnected(){return SOURCES.every(function(s){return S.conn[s.id]&&S.conn[s.id].status==='connected'})}
+var EMAIL=/[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE=/\+?\d[\d\s().-]{7,}\d/g;
+function hasPII(t){EMAIL.lastIndex=0;PHONE.lastIndex=0;return EMAIL.test(t)||PHONE.test(t)}
+function mask(t){return t.replace(EMAIL,function(m){return m[0]+'***@'+m.split('@')[1]}).replace(PHONE,function(m){var d=m.replace(/\D/g,'');return '*** *** '+d.slice(-4)})}
+function annualFee(aum){var tiers=[[250e6,40],[500e6,35],[Infinity,30]],rem=aum,prev=0,tot=0;for(var i=0;i<3;i++){var b=Math.min(rem,tiers[i][0]-prev);if(b<=0)break;tot+=b*tiers[i][1]/1e4;rem-=b;prev=tiers[i][0]}return tot}
+
+/* ============ Derived views of the data ============ */
+function canon(sf){return S.merged&&sf==='001D'?'001B':sf}
+function clients(){return D.sf.filter(function(c){return !(S.merged&&c.id==='001D')})}
+function contractFor(cid){return D.clm.filter(function(k){return canon(k.sf)===cid})[0]}
+function accountsFor(cid){return D.txn.filter(function(t){return t.sf&&canon(t.sf)===cid})}
+function feeNow(cid){
+ if(S.feeChange&&cid==='001A')return {label:'32 bps flat',eff:'2026-11-01',src:'ServiceNow CHG0031, approved'};
+ var k=contractFor(cid);return k?{label:k.terms,eff:k.eff,src:'Contract '+k.id}:null}
+function dupPairs(){var cl=clients(),out=[];for(var i=0;i<cl.length;i++)for(var j=i+1;j<cl.length;j++){var s=dice(cl[i].name,cl[j].name);if(s>=0.8)out.push({a:cl[i],b:cl[j],s:s})}return out}
+function readiness(c){
+ var reasons=[],f=feeNow(c.id);
+ if(!f)reasons.push('No contract on file');else if(!f.eff)reasons.push('Contract has no effective date');
+ if(dupPairs().some(function(p){return p.a.id===c.id||p.b.id===c.id}))reasons.push('Possible duplicate identity');
+ return {ok:!reasons.length,reasons:reasons}}
+function mailResolved(m){if(m.id==='M-77')return S.feeChange;if(m.id==='M-78')return S.golden.built;return false}
+function dq(){
+ var cl=clients(),R=[];
+ R.push({id:'R1',name:'Contract has an effective date',src:'Contract repository',total:D.clm.length,
+  fails:D.clm.filter(function(k){return !k.eff}).map(function(k){return {t:k.id+' '+k.client+': effective date missing',o:'Contracts team'}})});
+ R.push({id:'R2',name:'Every client has a contract on file',src:'Salesforce · Contract repository',total:cl.length,
+  fails:cl.filter(function(c){return !contractFor(c.id)}).map(function(c){return {t:c.name+' ('+c.id+'): no contract found',o:c.owner}})});
+ R.push({id:'R3',name:'Client identity is unique across systems',src:'Salesforce',total:cl.length,
+  fails:dupPairs().map(function(p){return {t:'"'+p.a.name+'" and "'+p.b.name+'" look like one client (score '+p.s.toFixed(2)+')',o:'Data steward'}})});
+ R.push({id:'R4',name:'Every account links to a known client',src:'Transaction data',total:D.txn.length,
+  fails:D.txn.filter(function(t){return !t.sf}).map(function(t){return {t:t.acct+' '+t.client+': no client link',o:'Operations'}})});
+ R.push({id:'R5',name:'NAV received by cut-off',src:'Transaction data',total:D.txn.length,
+  fails:D.txn.filter(function(t){return t.nav<CUTOFF}).map(function(t){return {t:t.acct+': NAV dated '+t.nav+', cut-off '+CUTOFF,o:'Fund accounting'}})});
+ R.push({id:'R6',name:'No personal data in free text',src:'Shared mailbox',total:D.mail.length,
+  fails:D.mail.filter(function(m){return hasPII(m.body)}).map(function(m){return {t:m.id+': email address and phone number in the body. Masked in the presentation layer.',o:'Mailbox admin'}})});
+ R.push({id:'R7',name:'Payment has an invoice reference',src:'Bank and remittance',total:D.bank.length,
+  fails:D.bank.filter(function(p){return !p.ref}).map(function(p){return {t:p.id+' '+p.payer+': no invoice reference, cash application will be manual',o:'Cash operations'}})});
+ var fm=D.mail.filter(function(m){return m.bps!=null});
+ R.push({id:'R8',name:'Emailed fee matches the contract',src:'Shared mailbox · Contract repository',total:fm.length,
+  fails:fm.filter(function(m){var k=D.clm.filter(function(x){return x.sf===m.sf})[0];return k&&k.flat!==m.bps&&!mailResolved(m)})
+   .map(function(m){var k=D.clm.filter(function(x){return x.sf===m.sf})[0];return {t:m.id+': emailed '+m.bps+' bps against contract '+k.terms,o:m.sf==='001A'?'Billing owner':'Relationship manager'}})});
+ var tot=sum(R.map(function(r){return r.total})),fl=sum(R.map(function(r){return r.fails.length}));
+ return {rules:R,total:tot,fails:fl,score:Math.round(100*(1-fl/tot))}}
+function mappedCounts(){return {ref:D.ref.length,clm:D.clm.length,txn:D.txn.filter(function(t){return t.sf}).length,mail:D.mail.length,snow:D.snow.filter(function(t){return t.sf}).length}}
+function kpis(){
+ var q=dq(),cl=clients(),rd=cl.filter(function(c){return readiness(c).ok}).length;
+ var onTime=D.txn.filter(function(t){return t.nav>=CUTOFF}).length,wr=D.bank.filter(function(p){return p.ref}).length;
+ var mc=mappedCounts(),auto=sum([mc.ref,mc.clm,mc.txn,mc.mail,mc.snow]),review=1,unm=D.txn.filter(function(t){return !t.sf}).length;
+ var am=S.golden.built?Math.round(100*auto/(auto+review+unm)):null;
+ return [
+  {id:'dq',name:'Data quality score',v:q.score,u:'%',h:[61,64,68,71,74],c:'--blue',sub:q.fails+' failing checks of '+q.total},
+  {id:'ready',name:'Fee-ready clients',v:Math.round(100*rd/cl.length),u:'%',h:[29,33,36,40,43],c:'--accent',sub:rd+' of '+cl.length+' clients'},
+  {id:'nav',name:'NAV on time',v:Math.round(100*onTime/D.txn.length),u:'%',h:[84,86,85,88,89],c:'--teal',sub:onTime+' of '+D.txn.length+' accounts by cut-off'},
+  {id:'open',name:'Open billing issues',v:q.fails,u:'',h:[19,17,16,14,12],c:'--warn',sub:'across 8 quality rules'},
+  {id:'auto',name:'Auto-mastered records',v:am,u:'%',h:[78,82,85,88,90],c:'--violet',sub:am==null?'Run the golden-record agent':auto+' linked automatically'},
+  {id:'cash',name:'Payments with reference',v:Math.round(100*wr/D.bank.length),u:'%',h:[38,42,45,47,50],c:'--green',sub:wr+' of '+D.bank.length+' payments'}];}
+
+/* ============ Actions ============ */
+async function connect(id){
+ var s=srcById(id);if(S.conn[id])return;
+ S.conn[id]={status:'connecting',log:[]};render();
+ var lines=['→ initialize','← '+s.name+' MCP server · tools capability','→ tools/list','← '+s.tools.length+' tools · scopes '+s.scopes.join(', ')+' (read-only)'];
+ for(var i=0;i<lines.length;i++){await sleep(260);S.conn[id].log.push(lines[i]);render()}
+ S.conn[id].status='connected';log('MCP client','connect',s.name+' connected with read-only scopes');render();
+}
+async function connectAll(){for(var i=0;i<SOURCES.length;i++){connect(SOURCES[i].id);await sleep(150)}}
+async function runIngest(){
+ if(S.ingest.running||S.ingest.done||!allConnected())return;
+ S.ingest.running=true;render();
+ for(var i=0;i<SOURCES.length;i++){
+  var s=SOURCES[i],n=D[s.data].length,call=s.name.toLowerCase().replace(/ /g,'_')+'.'+s.tools[0][0]+'('+s.tools[0][2]+')';
+  S.ingest.rows[s.id]={call:call,n:n,stage:null,int:null,pres:null};
+  S.ingest.log.push('→ '+call);render();await sleep(380);
+  S.ingest.rows[s.id].stage=n;render();await sleep(260);
+  S.ingest.rows[s.id].int=n;render();await sleep(260);
+  S.ingest.rows[s.id].pres=n;S.ingest.log.push('← '+n+' records · landed in stage, INT, presentation');render();
+ }
+ S.ingest.running=false;S.ingest.done=true;
+ log('Coforge Matillion agent','agent','Loaded '+SOURCES.length+' sources into Snowflake (stage, INT, presentation)');render();
+}
+async function injectFault(){
+ if(!S.ingest.done||S.fault.status)return;
+ S.fault.status='held';
+ var L=S.fault.log;
+ L.push('→ transaction_data.get_nav({"as_of":"2026-12-12"})');render();await sleep(500);
+ L.push('← batch 2026-12-12T02:00 has a new column: fx_rate_source (string)');render();await sleep(600);
+ L.push('Matillion agent: schema drift detected. 4 rows held in quarantine, nothing loaded to INT.');
+ log('Coforge Matillion agent','agent','Schema drift on the transaction feed: new column fx_rate_source. 4 rows quarantined');
+ var a=newApproval({stage:'ingest',title:'Schema change: add fx_rate_source to INT.transactions',risk:'Low',
+  summary:'The transaction feed added a column. The agent proposes an additive, governed schema update and a replay of the held batch.',
+  actions:['Add column fx_rate_source (string) to INT.transactions','Classify the column as Internal, not personal data','Replay the 4 quarantined rows'],
+  evidence:['Change is additive; no existing column changed type','Column name and sample values contain no personal data','Held batch: 4 rows, 2026-12-12T02:00'],
+  roles:['Data steward'],
+  apply:function(){S.fault.status='resolved';S.fault.log.push('Replay complete: 4 rows loaded to INT.transactions with the new column.');
+   S.knowledge.unshift({t:'Additive schema change on the transaction feed',b:'Captured from '+a.id+'. An additive column with no personal data is classified Internal and the held batch is replayed after steward approval.',src:'Captured by Coforge Atlan agent'});
+   return {changes:['INT.transactions: column fx_rate_source added','4 held rows replayed'],downstream:['Atlan: knowledge article captured','Atlan: column classified Internal']}}});
+ render();
+}
+function newApproval(o){var a={id:'AP-'+(1000+S.seq++),stage:o.stage,title:o.title,risk:o.risk,summary:o.summary,actions:o.actions,evidence:o.evidence,roles:o.roles,apply:o.apply,status:'pending',given:{},reason:'',err:''};
+ S.approvals.push(a);log('Approval workflow','queue',a.id+' awaiting '+a.roles.join(' and ')+': '+a.title);return a}
+function approval(id){return S.approvals.filter(function(a){return a.id===id})[0]}
+function approve(id,role){var a=approval(id);if(!a||a.status!=='pending'||a.given[role])return;
+ a.given[role]=ts();log('Human · '+role,'approval','Approved '+id);
+ if(a.roles.every(function(r){return a.given[r]})){var r=a.apply();a.status='approved';a.result=r;
+  log('Publish step','publish',a.id+' applied: '+r.changes.join('; '));r.downstream.forEach(function(d){log('Publish step','downstream',d)})}
+ render()}
+function reject(id){var a=approval(id),el=document.getElementById('rj-'+id),why=el?el.value.trim():'';
+ if(!why){a.err='Add a reason before rejecting.';render();return}
+ a.status='rejected';a.reason=why;a.err='';log('Human · Reviewer','approval','Rejected '+id+': '+why);render()}
+function pendingFor(stage){return S.approvals.filter(function(a){return a.stage===stage&&a.status==='pending'}).length}
+async function runGolden(){
+ if(S.golden.running||S.golden.built||!S.ingest.done)return;
+ S.golden.running=true;var L=S.golden.log,mc=mappedCounts();render();
+ var steps=['Blocking on Salesforce ids, reference ids and account ids (strong keys)',
+  'Linked '+mc.ref+' reference records, '+mc.clm+' contracts, '+mc.txn+' accounts, '+mc.mail+' emails and '+mc.snow+' tickets to Salesforce clients',
+  'Scored names on the remaining pairs: one candidate duplicate found',
+  'Applied survivorship: identity from Salesforce, fee from the contract, contract wins over email',
+  'Found 1 account with no client link: routed to Operations'];
+ for(var i=0;i<steps.length;i++){await sleep(600);L.push(steps[i]);render()}
+ var p=dupPairs()[0];
+ var m=newApproval({stage:'golden',title:'Merge "'+p.b.name+'" into "'+p.a.name+'"',risk:'Medium',
+  summary:'Two Salesforce records look like one client. Merging links the account HB-102 and the open request REQ0114 to the survivor.',
+  actions:['Keep '+p.a.id+' as the golden client; retire '+p.b.id,'Link account HB-102 and ticket REQ0114 to '+p.a.id,'Keep one contract, K-202, and one owner'],
+  evidence:['Name score '+p.s.toFixed(2),'Same country (GB) and same owner (M. Chen)','Reference record R-9002 and contract K-202 point to '+p.a.id],
+  roles:['Data steward'],
+  apply:function(){S.merged=true;return {changes:['Salesforce '+p.b.id+' merged into '+p.a.id,'Account HB-102 now belongs to '+p.a.name],downstream:['Snowflake: golden client table refreshed','Atlan: lineage updated']}}});
+ var aum=sum(accountsFor('001A').map(function(t){return t.aum})),cur=annualFee(aum),nw=aum*0.0032,retro=cur/12-nw/12;
+ var f=newApproval({stage:'golden',title:'Fee change for Northwind Pension Fund: 32 bps flat from 2026-11-01',risk:'High',
+  summary:'A ServiceNow request and an email ask for a flat rate dated inside an invoiced month. Retro-billing needs two approvers.',
+  actions:['End-date the tiered record on 2026-10-31','Start 32 bps flat from 2026-11-01','Queue a credit note of '+usd(retro)+' for the November invoice'],
+  evidence:['Annual fee at today\'s balances falls from '+usd(cur)+' to '+usd(nw)+' ('+((nw-cur)/cur*100).toFixed(1)+'%)','Effective date is before '+INVOICED+', the last invoiced date','ServiceNow CHG0031 and email M-77 agree; no signed amendment yet'],
+  roles:['Data steward','Billing owner'],
+  apply:function(){S.feeChange=true;
+   S.knowledge.unshift({t:'Retro-dated fee changes need two approvers',b:'Captured from '+f.id+'. A fee change dated inside an invoiced period needs the Data steward and the Billing owner, and queues a credit note.',src:'Captured by Coforge Atlan agent'});
+   return {changes:['Fee schedule: tiered 40/35/30 bps to 32 bps flat from 2026-11-01','Prior record end-dated 2026-10-31','Credit note of '+usd(retro)+' queued'],downstream:['Billing engine: new schedule published (simulated)','Invoice run: credit note queued (simulated)']}}});
+ S.golden.running=false;S.golden.built=true;
+ log('Coforge golden-record agent','agent','Linked all source records to Salesforce clients; found 1 duplicate pair and 1 unmatched account; sent 2 proposals for approval');render();
+}
+function reset(){var a=S.audit_open;S=fresh();S.audit_open=a;S.viewed.connect=true;render()}
+
+/* ============ Rendering helpers ============ */
+function approvalCard(a){
+ var stat=a.status==='approved'?pill('Approved and published','p-good'):a.status==='rejected'?pill('Rejected','p-crit'):pill('Awaiting approval','p-warn');
+ var risk=pill(a.risk+' risk',a.risk==='High'?'p-crit':a.risk==='Medium'?'p-warn':'p-good');
+ var roles='<div class="roles">'+a.roles.map(function(r){return a.given[r]?pill(r+' approved '+a.given[r],'p-good'):pill(r+' pending','p-mute')}).join('')+'</div>';
+ var acts='';
+ if(a.status==='pending'){
+  acts='<div class="acts">'+a.roles.filter(function(r){return !a.given[r]}).map(function(r){return '<button type="button" class="btn" data-a="'+a.id+'" data-r="'+esc(r)+'">Approve as '+esc(r)+'</button>'}).join('')+'</div>'+
+   '<details style="margin-top:10px"><summary class="note">Reject with a reason</summary><div style="margin-top:6px"><label class="note" for="rj-'+a.id+'">Reason</label><textarea id="rj-'+a.id+'"></textarea>'+(a.err?'<div class="err">'+esc(a.err)+'</div>':'')+'<div class="acts" style="margin-top:6px"><button type="button" class="btn btn-danger" data-rj="'+a.id+'">Reject</button></div></div></details>';
+ } else if(a.status==='approved'){
+  acts='<h3>Published</h3><ul>'+a.result.changes.concat(a.result.downstream).map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>';
+ } else acts='<p class="muted" style="margin:6px 0 0">Reason: '+esc(a.reason)+'</p>';
+ return '<div class="panel aprv'+(a.status!=='pending'?' done':'')+'"><div class="sh"><div><div class="eyebrow">'+a.id+' · human approval</div><h2>'+esc(a.title)+'</h2></div><div class="acts">'+risk+stat+'</div></div>'+
+  '<p class="muted" style="margin:0 0 8px">'+esc(a.summary)+'</p><h3>Proposed changes</h3><ul>'+a.actions.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><h3>Evidence</h3><ul>'+a.evidence.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'+roles+acts+'</div>';
+}
+function stageHead(st){return '<div class="stagehead"><div><div class="acts"><span class="agent '+st.c+'">'+st.a+'</span></div><h2 style="margin-top:8px;font-size:22px">'+st.t+'</h2></div></div>'}
+function need(txt){return '<div class="panel empty"><h3 style="margin-bottom:6px">'+txt[0]+'</h3>'+txt[1]+'</div>'}
+function spark(vals,color){
+ var w=140,h=38,mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),r=mx-mn||1;
+ var p=vals.map(function(v,i){return [3+i*(w-6)/(vals.length-1),h-5-(v-mn)/r*(h-10)]});
+ var l=p[p.length-1];
+ return '<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="'+h+'" preserveAspectRatio="none" role="img" aria-label="Trend, '+vals[0]+' to '+vals[vals.length-1]+'"><polyline fill="none" style="stroke:var('+color+')" stroke-width="2" points="'+p.map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1)}).join(' ')+'"/><circle cx="'+l[0].toFixed(1)+'" cy="'+l[1].toFixed(1)+'" r="3.5" style="fill:var('+color+')"/></svg>'}
+
+/* ============ Stage views ============ */
+function vConnect(){
+ var st=STAGES[0],cards=SOURCES.map(function(s){
+  var c=S.conn[s.id],status=!c?pill('Not connected','p-mute'):c.status==='connecting'?pill('Connecting','p-warn'):pill('Connected','p-good');
+  var body='';
+  if(c){body+='<ul class="log">'+c.log.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>'}
+  if(c&&c.status==='connected'){
+   var t=s.tools[0],rows=D[s.data].slice(0,2);
+   body+='<div class="chips">'+s.scopes.map(function(x){return '<span class="chip">'+x+'</span>'}).join('')+'</div>'+
+    '<div><div class="note" style="margin-bottom:4px">Tools</div><ul>'+s.tools.map(function(x){return '<li><span class="mono">'+x[0]+'</span> '+esc(x[1])+'</li>'}).join('')+'</ul></div>'+
+    '<details><summary class="note">Sample call and response</summary><pre style="margin-top:6px">'+esc('tools/call '+t[0]+' '+t[2]+'\n→ '+D[s.data].length+' records (showing 2)\n'+JSON.stringify(rows,null,1))+'</pre></details>';
+  }
+  var btn=!c?'<button type="button" class="btn" data-conn="'+s.id+'">Connect</button>':'';
+  return '<div class="panel src'+(c&&c.status==='connected'?' on':'')+'"><div class="sh" style="margin:0"><div><h3>'+s.name+'</h3><div class="note">'+s.kind+'</div></div>'+status+'</div><div class="note">'+s.desc+'</div>'+btn+body+'</div>';
+ }).join('');
+ var n=SOURCES.filter(function(s){return S.conn[s.id]&&S.conn[s.id].status==='connected'}).length;
+ return '<div class="stack">'+stageHead(st)+
+  '<div class="panel pad"><div class="sh"><div><h3>'+n+' of '+SOURCES.length+' sources connected</h3><div class="note">Every connection is read-only and simulated for this workshop. No client system is touched.</div></div><button type="button" class="btn btn-acc" data-all="1"'+(n===SOURCES.length?' disabled':'')+'>Connect all sources</button></div></div>'+
+  '<div class="grid cards">'+cards+'</div></div>';
+}
+function vIngest(){
+ var st=STAGES[1];
+ if(!allConnected())return '<div class="stack">'+stageHead(st)+need(['Connect the sources first','Go back to step 1 and connect all seven sources.'])+'</div>';
+ var rows=SOURCES.map(function(s){var r=S.ingest.rows[s.id];
+  function cell(v){return v==null?'<span class="muted">-</span>':'<span class="num">'+v+'</span>'}
+  var held=s.id==='txn'&&S.fault.status==='held';
+  return '<tr><td><b>'+s.name+'</b></td><td class="mono" style="font-size:12px">'+(r?esc(r.call):'')+'</td><td class="r">'+cell(r&&r.stage)+'</td><td class="r">'+cell(held?(r.n-4):(r&&r.int))+'</td><td class="r">'+cell(held?(r.n-4):(r&&r.pres))+'</td><td>'+(held?pill('4 rows held','p-warn'):r&&r.pres!=null?pill('Loaded','p-good'):r?pill('Loading','p-blue'):pill('Waiting','p-mute'))+'</td></tr>';}).join('');
+ var go=S.ingest.done?'<span>'+pill('Ingestion complete','p-good')+'</span>':'<button type="button" class="btn btn-acc" data-ingest="1"'+(S.ingest.running?' disabled':'')+'>'+(S.ingest.running?'Ingesting…':'Run ingestion')+'</button>';
+ var fault='';
+ if(S.ingest.done){
+  fault='<div class="panel pad"><div class="sh"><div><h3>Break something</h3><div class="note">Add an unexpected column to the transaction feed and watch the agent hold the batch, ask for approval and replay it.</div></div><button type="button" class="btn btn-line" data-fault="1"'+(S.fault.status?' disabled':'')+'>Inject schema change</button></div>'+
+   (S.fault.log.length?'<ul class="log">'+S.fault.log.map(function(l){return '<li class="tx">'+esc(l)+'</li>'}).join('')+'</ul>':'')+'</div>';
+ }
+ var ap=S.approvals.filter(function(a){return a.stage==='ingest'}).map(approvalCard).join('');
+ return '<div class="stack">'+stageHead(st)+
+  '<div class="panel pad"><div class="sh"><div><h3>Load to Snowflake</h3><div class="note">Stage keeps the raw copy, INT types and conforms it, presentation serves checked data. Counts are the demo sample.</div></div>'+go+'</div>'+
+  '<div class="scroll"><table><thead><tr><th>Source</th><th>Tool call</th><th class="r">Stage</th><th class="r">INT</th><th class="r">Presentation</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
+  (S.ingest.log.length?'<div class="panel pad"><h3 style="margin-bottom:6px">Agent log</h3><ul class="log">'+S.ingest.log.slice(-8).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul></div>':'')+fault+ap+'</div>';
+}
+function vQuality(){
+ var st=STAGES[2];
+ if(!S.ingest.done)return '<div class="stack">'+stageHead(st)+need(['Nothing to check yet','Run ingestion in step 2 so there is data in Snowflake.'])+'</div>';
+ var q=dq(),held=S.fault.status==='held'?'<div class="banner"><b>4 transaction rows are held.</b> The schema change is waiting for approval in step 2. Rules below run on the rows already loaded.</div>':'';
+ var rows=q.rules.map(function(r){
+  var f=r.fails.length;
+  return '<tr><td><b>'+r.id+'</b> '+esc(r.name)+'<div class="note">'+esc(r.src)+'</div>'+(f?'<ul style="margin:6px 0 0;padding-left:18px;font-size:13px">'+r.fails.map(function(x){return '<li>'+esc(x.t)+' <span class="muted">Owner: '+esc(x.o)+'</span></li>'}).join('')+'</ul>':'')+'</td><td class="r num">'+r.total+'</td><td class="r num">'+f+'</td><td>'+(f?pill(f+' failing','p-crit'):pill('Passing','p-good'))+'</td></tr>';}).join('');
+ var pii=D.mail.filter(function(m){return hasPII(m.body)}).map(function(m){return '<tr><td>'+m.id+'</td><td class="mono" style="font-size:12px">'+esc(m.body)+'</td><td class="mono" style="font-size:12px">'+esc(mask(m.body))+'</td></tr>'}).join('');
+ var cls=[['Salesforce','accounts.owner, country','Internal'],['Contract repository','fee terms, effective date','Confidential'],['Transaction data','aum, nav, balances','Confidential'],['Transaction data','fx_rate_source','Internal'+(S.fault.status==='resolved'?'':' (pending)')],['Shared mailbox','body (free text)','Personal data detected'],['Bank and remittance','payer, amount, reference','Confidential']];
+ return '<div class="stack">'+stageHead(st)+held+
+  '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><div class="panel pad"><div class="eyebrow">Data quality score</div><div style="font:700 34px/1.1 Montserrat,sans-serif;margin-top:4px">'+q.score+'%</div><div class="note">'+q.fails+' failing of '+q.total+' checks</div></div>'+
+  '<div class="panel pad"><div class="eyebrow">Rules</div><div style="font:700 34px/1.1 Montserrat,sans-serif;margin-top:4px">'+q.rules.length+'</div><div class="note">'+q.rules.filter(function(r){return r.fails.length}).length+' with failures</div></div>'+
+  '<div class="panel pad"><div class="eyebrow">Classified assets</div><div style="font:700 34px/1.1 Montserrat,sans-serif;margin-top:4px">'+cls.length+'</div><div class="note">1 with personal data</div></div></div>'+
+  '<div class="panel pad"><div class="sh"><h2>Quality rules</h2><span class="note">Computed from the landed records</span></div><div class="scroll"><table><thead><tr><th>Rule and failures</th><th class="r">Checked</th><th class="r">Failed</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
+  '<div class="grid two"><div class="panel pad"><div class="sh"><h2>Classification</h2></div><div class="scroll"><table><thead><tr><th>Source</th><th>Columns</th><th>Tag</th></tr></thead><tbody>'+cls.map(function(c){return '<tr><td>'+c[0]+'</td><td>'+c[1]+'</td><td>'+pill(c[2],c[2].indexOf('Personal')===0?'p-crit':c[2]==='Confidential'?'p-warn':'p-blue')+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+  '<div class="panel pad"><div class="sh"><h2>Personal data masking</h2></div><p class="note" style="margin:0 0 8px">Found by pattern. Raw text stays in stage; the presentation layer serves the masked text.</p><div class="scroll"><table><thead><tr><th>Id</th><th>Stage (raw)</th><th>Presentation</th></tr></thead><tbody>'+pii+'</tbody></table></div></div></div></div>';
+}
+function vGolden(){
+ var st=STAGES[3];
+ if(!S.ingest.done)return '<div class="stack">'+stageHead(st)+need(['Nothing to master yet','Run ingestion in step 2 first.'])+'</div>';
+ var g=S.golden,run='<div class="panel pad"><div class="sh"><div><h3>Match, merge and survive</h3><div class="note">Links records across all sources, then applies survivorship rules.</div></div>'+
+  (g.built?pill('Agent run complete','p-good'):'<button type="button" class="btn btn-acc" data-golden="1"'+(g.running?' disabled':'')+'>'+(g.running?'Running…':'Run golden-record agent')+'</button>')+'</div>'+
+  (g.log.length?'<ul class="log">'+g.log.map(function(l){return '<li class="tx">'+esc(l)+'</li>'}).join('')+'</ul>':'')+'</div>';
+ var ap=S.approvals.filter(function(a){return a.stage==='golden'}).map(approvalCard).join('');
+ var tbl='';
+ if(g.built){
+  var cl=clients(),sel=cl.filter(function(c){return c.id===S.sel})[0]||cl[0];
+  tbl='<div class="panel pad"><div class="sh"><h2>Golden clients</h2><span class="note">'+cl.length+' clients. Select one for its lineage.</span></div><div class="scroll"><table><thead><tr><th>Client</th><th>Fee schedule</th><th>Effective</th><th class="r">Accounts</th><th>Fee-ready</th></tr></thead><tbody>'+
+   cl.map(function(c){var f=feeNow(c.id),r=readiness(c);return '<tr><td><button type="button" class="rowbtn" data-sel="'+c.id+'">'+esc(c.name)+'</button><div class="note">GR-'+c.id+'</div></td><td>'+(f?esc(f.label):'<span class="muted">none</span>')+'</td><td>'+(f&&f.eff?f.eff:'<span class="diff">missing</span>')+'</td><td class="r num">'+accountsFor(c.id).length+'</td><td>'+(r.ok?pill('Ready','p-good'):pill(r.reasons[0],'p-crit'))+'</td></tr>'}).join('')+'</tbody></table></div></div>';
+  var c=sel,f=feeNow(c.id),k=contractFor(c.id),rf=D.ref.filter(function(x){return canon(x.sf)===c.id})[0];
+  var recs=[['Salesforce',c.name,'identity',1]];
+  if(S.merged&&c.id==='001B')recs.push(['Salesforce','Harbor Insurance Grp','merged duplicate',dice('Harbor Insurance Grp',c.name)]);
+  if(rf)recs.push(['Reference data',rf.legal,'key '+rf.sf,dice(rf.legal,c.name)]);
+  if(k)recs.push(['Contract repository',k.client+' ('+k.id+')','key '+k.sf,dice(k.client,c.name)]);
+  accountsFor(c.id).forEach(function(t){recs.push(['Transaction data',t.client+' ('+t.acct+')','key '+t.sf,dice(t.client,c.name)])});
+  D.mail.filter(function(m){return canon(m.sf)===c.id}).forEach(function(m){recs.push(['Shared mailbox',m.id+' '+m.subject,'key '+m.sf,1])});
+  tbl+='<div class="panel pad"><div class="sh"><h2>'+esc(c.name)+'</h2>'+pill('GR-'+c.id,'p-blue')+'</div><div class="grid two"><div><h3>Golden values and rules</h3><table><tbody>'+
+   '<tr><td>Legal name</td><td><b>'+esc(c.name)+'</b></td><td class="note">Salesforce is the identity source</td></tr>'+
+   '<tr><td>Owner, country</td><td><b>'+esc(c.owner)+', '+c.country+'</b></td><td class="note">Salesforce</td></tr>'+
+   '<tr><td>Entity type</td><td><b>'+(rf?esc(rf.type):'-')+'</b></td><td class="note">Reference data</td></tr>'+
+   '<tr><td>Fee schedule</td><td><b>'+(f?esc(f.label):'none on file')+'</b></td><td class="note">'+(f?esc(f.src)+'. Contract wins over email':'No contract found')+'</td></tr>'+
+   '<tr><td>Effective from</td><td><b>'+(f&&f.eff?f.eff:'missing')+'</b></td><td class="note">Effective-dated</td></tr></tbody></table></div>'+
+   '<div><h3>Linked source records</h3><table><thead><tr><th>Source</th><th>Record</th><th>Link</th><th class="r">Name score</th></tr></thead><tbody>'+recs.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td><td class="note">'+r[2]+'</td><td class="r num">'+r[3].toFixed(2)+'</td></tr>'}).join('')+'</tbody></table></div></div></div>';
+  var orph=D.txn.filter(function(t){return !t.sf});
+  if(orph.length)tbl+='<div class="banner"><b>Unmatched:</b> '+orph.map(function(t){return esc(t.acct+' '+t.client)}).join(', ')+' has no client in any source. It is routed to Operations and stays open on purpose.</div>';
+ }
+ return '<div class="stack">'+stageHead(st)+run+ap+tbl+'</div>';
+}
+function vGovern(){
+ var st=STAGES[4];
+ if(!S.ingest.done)return '<div class="stack">'+stageHead(st)+need(['Nothing to govern yet','Run ingestion in step 2 first.'])+'</div>';
+ var q=dq(),byId={};q.rules.forEach(function(r){byId[r.id]=r});
+ function status(ids){var f=sum(ids.map(function(i){return byId[i].fails.length}));return f?pill(f+' open','p-crit'):pill('Certified','p-good')}
+ var cde=[['Client legal name','Salesforce','Relationship owners','Data steward',['R3'],'Internal'],['Contract effective date','Contract repository','Contracts team','Billing owner',['R1'],'Confidential'],['Fee rate and schedule','Contract repository','Billing owner','Billing owner',['R2','R8'],'Confidential'],['Account to client link','Transaction data','Operations','Data steward',['R4'],'Confidential'],['NAV date','Transaction data','Fund accounting','Fund accounting',['R5'],'Confidential'],['Remittance reference','Bank and remittance','Cash operations','Cash operations',['R7'],'Confidential']];
+ var gl=[['Client','A legal entity that holds one or more accounts and signs a fee agreement.','Data steward'],['Fee schedule','The rates, tiers and billing frequency agreed in a contract.','Billing owner'],['Effective date','The first date a fee schedule applies. Changes never overwrite history.','Billing owner'],['Fee-ready input','A client whose contract, identity and accounts are complete enough to bill.','Billing owner'],['NAV','Net asset value of an account on a date, used as the fee base.','Fund accounting'],['Billing break','A difference between expected and billed fees that needs research.','Billing owner']];
+ var kn=S.knowledge.concat([{t:'Contract rate wins over an emailed rate',b:'An emailed rate that differs from the signed contract is not applied. The relationship manager confirms or raises an amendment.',src:'Policy P1, seeded'},{t:'Identity comes from Salesforce',b:'Golden client identity is taken from Salesforce; other sources link by key or name score.',src:'Policy P2, seeded'}]);
+ return '<div class="stack">'+stageHead(st)+
+  '<div class="panel pad"><div class="sh"><h2>Key data elements</h2><span class="note">Status follows the quality rules in step 3</span></div><div class="scroll"><table><thead><tr><th>Element</th><th>System</th><th>Owner</th><th>Steward</th><th>Tag</th><th>Rules</th><th>Status</th></tr></thead><tbody>'+
+   cde.map(function(c){return '<tr><td><b>'+c[0]+'</b></td><td>'+c[1]+'</td><td>'+c[2]+'</td><td>'+c[3]+'</td><td>'+pill(c[5],c[5]==='Confidential'?'p-warn':'p-blue')+'</td><td class="mono" style="font-size:12px">'+c[4].join(', ')+'</td><td>'+status(c[4])+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+  '<div class="grid two"><div class="panel pad"><div class="sh"><h2>Business glossary</h2></div><table><tbody>'+gl.map(function(g){return '<tr><td><b>'+g[0]+'</b><div class="note">'+g[1]+'</div></td><td class="note" style="white-space:nowrap">'+g[2]+'</td></tr>'}).join('')+'</tbody></table></div>'+
+  '<div class="panel pad"><div class="sh"><h2>Knowledge</h2><span class="note">'+S.knowledge.length+' captured in this session</span></div><table><tbody>'+kn.map(function(k){return '<tr><td><b>'+esc(k.t)+'</b><div class="note">'+esc(k.b)+'</div></td><td>'+pill(k.src,k.src.indexOf('Captured')===0?'p-vio':'p-mute')+'</td></tr>'}).join('')+'</tbody></table>'+(S.knowledge.length?'':'<p class="note" style="margin:8px 0 0">Approve a change in steps 2 and 4 and the Atlan agent captures it here.</p>')+'</div></div></div>';
+}
+function vInsights(){
+ var st=STAGES[5];
+ if(!S.ingest.done)return '<div class="stack">'+stageHead(st)+need(['No data to report on yet','Run ingestion in step 2 first.'])+'</div>';
+ var K=kpis(),sel=K.filter(function(k){return k.id===S.kpi})[0]||K[0];
+ var tiles=K.map(function(k){return '<button type="button" class="panel tile" data-kpi="'+k.id+'" aria-pressed="'+(k.id===sel.id)+'"><span class="eyebrow">'+k.name+'</span><b class="num">'+(k.v==null?'-':k.v+k.u)+'</b>'+spark(k.h.concat([k.v==null?k.h[k.h.length-1]:k.v]),k.c)+'<span class="tr"><span>Jul</span><span>Dec</span></span><span class="note">'+esc(k.sub)+'</span></button>'}).join('');
+ var q=dq(),cl=clients();
+ var L={
+  dq:{src:'All seven source tool calls',gov:'Quality rules R1 to R8; owners from Atlan key data elements',gold:'Snowflake quality results',rows:q.rules.map(function(r){return [r.id+' '+r.name,r.fails.length+' of '+r.total+' failing']})},
+  ready:{src:'Salesforce, Contract repository, Reference data',gov:'Glossary term Fee-ready input; owner Billing owner',gold:'Golden client table',rows:cl.map(function(c){var r=readiness(c);return [c.name,r.ok?'Ready':r.reasons.join('; ')]})},
+  nav:{src:'Transaction data get_nav',gov:'Key data element NAV date; owner Fund accounting',gold:'INT.transactions',rows:D.txn.map(function(t){return [t.acct+' '+t.client,t.nav>=CUTOFF?'On time ('+t.nav+')':'Late ('+t.nav+', cut-off '+CUTOFF+')']})},
+  open:{src:'All seven source tool calls',gov:'Owners assigned from key data elements',gold:'Snowflake quality results',rows:q.rules.reduce(function(a,r){return a.concat(r.fails.map(function(f){return [r.id+' '+f.t,'Owner: '+f.o]}))},[])},
+  auto:{src:'Salesforce, Reference data, Contract repository, Transaction data, Shared mailbox, ServiceNow',gov:'Survivorship policies P1 and P2',gold:'Golden-record agent run',rows:S.golden.built?[['Linked by strong key',String(sum(Object.keys(mappedCounts()).map(function(k){return mappedCounts()[k]})))],['Sent to a steward','1 merge proposal'],['Unmatched','1 account']]:[['Not run yet','Run the golden-record agent in step 4']]},
+  cash:{src:'Bank and remittance list_payments',gov:'Key data element Remittance reference; owner Cash operations',gold:'INT.payments',rows:D.bank.map(function(p){return [p.id+' '+p.payer+' '+usd(p.amount),p.ref?'Reference '+p.ref:'No reference']})}
+ }[sel.id];
+ var chain='<div class="chain"><div class="node"><span class="agent a-bi">Dashboard</span><h3>Billing data health</h3><p>'+sel.name+' on the Coforge BI agents dashboard</p></div><span class="arr">←</span>'+
+  '<div class="node"><span class="agent a-snow">Data product</span><h3>'+esc(L.gold)+'</h3><p>Presentation layer in Snowflake</p></div><span class="arr">←</span>'+
+  '<div class="node"><span class="agent a-atl">Governed by</span><h3>Atlan</h3><p>'+esc(L.gov)+'</p></div><span class="arr">←</span>'+
+  '<div class="node"><span class="agent a-mat">Ingested by</span><h3>Matillion agent</h3><p>Stage then INT</p></div><span class="arr">←</span>'+
+  '<div class="node"><span class="agent a-mcp">Source tool calls</span><h3>MCP</h3><p>'+esc(L.src)+'</p></div></div>';
+ return '<div class="stack">'+stageHead(st)+
+  '<div class="banner ok"><b>History is illustrative.</b> The latest value in each KPI is computed from the demo data and moves as you approve changes. Click a KPI to trace it.</div>'+
+  '<div class="grid tiles">'+tiles+'</div>'+
+  '<div class="panel pad"><div class="sh"><h2>Lineage: '+esc(sel.name)+'</h2></div>'+chain+'<h3 style="margin:14px 0 6px">Contributing records</h3><div class="scroll"><table><tbody>'+L.rows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>'}).join('')+'</tbody></table></div></div></div>';
+}
+var VIEWS={connect:vConnect,ingest:vIngest,quality:vQuality,golden:vGolden,govern:vGovern,insights:vInsights};
+
+/* ============ Shell ============ */
+function stageDone(id){
+ if(id==='connect')return allConnected();
+ if(id==='ingest')return S.ingest.done&&S.fault.status!=='held';
+ if(id==='golden')return S.golden.built&&pendingFor('golden')===0;
+ return !!S.viewed[id]&&id!==S.stage}
+function render(){
+ S.viewed[S.stage]=true;
+ var idx=STAGES.map(function(s){return s.id}).indexOf(S.stage);
+ document.querySelector('#steps').innerHTML=STAGES.map(function(s,i){
+  return '<button type="button" class="'+(stageDone(s.id)?'done':'')+'" data-stage="'+s.id+'"'+(s.id===S.stage?' aria-current="step"':'')+'><b><span class="n">'+(i+1)+'</span>'+s.t+'</b><span>'+s.a+'</span></button>'}).join('');
+ var st=STAGES[idx];
+ var foot='<div class="foot"><button type="button" class="btn btn-line" data-stage="'+(idx>0?STAGES[idx-1].id:'')+'"'+(idx===0?' disabled':'')+'>Back</button><button type="button" class="btn" data-stage="'+(idx<STAGES.length-1?STAGES[idx+1].id:'')+'"'+(idx===STAGES.length-1?' disabled':'')+'>'+(idx<STAGES.length-1?'Next: '+STAGES[idx+1].t:'End of demo')+'</button></div>';
+ var aud=S.audit_open?'<div class="panel pad" style="margin-top:20px"><div class="sh"><h2>Audit trail</h2><span class="note">Newest first. '+S.audit.length+' entries.</span></div>'+(S.audit.length?'<ul class="audit">'+S.audit.map(function(e){return '<li><span class="muted num">'+e.t+'</span><b>'+esc(e.actor)+'</b><span>'+esc(e.text)+'</span></li>'}).join('')+'</ul>':'<p class="note" style="margin:0">Nothing yet.</p>')+'</div>':'';
+ document.querySelector('#view').innerHTML=VIEWS[S.stage]()+foot+aud;
+ document.getElementById('auditBtn').setAttribute('aria-pressed',String(S.audit_open));
+}
+function go(id){if(!id)return;S.stage=id;try{if(location.hash!=='#'+id)location.hash=id}catch(e){}render();window.scrollTo&&window.scrollTo(0,0)}
+document.addEventListener('click',function(e){
+ var t=e.target.closest('button');if(!t)return;var d=t.dataset;
+ if(d.stage!==undefined)go(d.stage);
+ else if(d.conn)connect(d.conn);
+ else if(d.all)connectAll();
+ else if(d.ingest)runIngest();
+ else if(d.fault)injectFault();
+ else if(d.golden)runGolden();
+ else if(d.a)approve(d.a,d.r);
+ else if(d.rj)reject(d.rj);
+ else if(d.sel){S.sel=d.sel;render()}
+ else if(d.kpi){S.kpi=d.kpi;render()}
+ else if(t.id==='auditBtn'){S.audit_open=!S.audit_open;render()}
+ else if(t.id==='reset'){reset();go('connect')}
+});
+window.addEventListener('hashchange',function(){var h=(location.hash||'').slice(1);if(VIEWS[h]&&h!==S.stage){S.stage=h;render()}});
+(function(){var h=(location.hash||'').slice(1);if(VIEWS[h])S.stage=h;render()})();
+</script>
+<a href="index.html" style="position:fixed;left:14px;bottom:14px;z-index:99;background:#06213D;color:#fff;padding:8px 14px;border-radius:8px;font:600 13px Inter,Arial,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)">&larr; Back to PULSAR for RevPort feeds</a></body>
+</html>

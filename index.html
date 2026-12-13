@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PULSAR for RevPort feeds</title>
+<meta name="claude:search" content="A working demo of Coforge PULSAR agents on all six RevPort inputs. Pick an input type, run its example file through the loader, and watch agents triage, diagnose and either fix it inside policy, escalate to a person or return it to the file owner.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#06213D;--coral:#F0593C;--teal:#00A691;--purple:#7B4FD0;--ink:#0B2441;--mut:#5B6B80;--line:#DCE5EE;--bg:#EAF0F6;--card:#fff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 Inter,system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #3B82E0;outline-offset:2px}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.sb{background:#0A2540;color:#C9D6E6;padding:22px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+.sb img{width:190px;display:block;margin:0 0 26px 6px}
+.sb h6{margin:20px 8px 6px;font-size:11px;letter-spacing:.14em;color:#7F93AD;font-weight:700}
+.nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#C9D6E6;padding:9px 10px;border-radius:9px;font-size:14.5px}
+.nav:hover{background:rgba(255,255,255,.07)}
+.nav[aria-current="page"]{background:rgba(240,89,60,.16);color:#fff;font-weight:600}
+.nav svg{width:18px;height:18px;flex:none}
+.nav .bd{margin-left:auto;background:var(--coral);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px}
+.main{padding:18px 26px 60px;min-width:0}
+.bar0{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-bottom:16px}
+.bar0 h1{margin:0;font-size:22px;font-family:Montserrat,Inter,sans-serif}
+.bar0 p{margin:2px 0 0;color:var(--mut);font-size:13.5px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;letter-spacing:.05em;padding:3px 8px;border-radius:6px;background:#DCE6F2;color:#26456B}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;font-size:14px}
+.btn:hover{filter:brightness(1.25)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;filter:none}
+.btn.acc{background:var(--coral)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:#fff;filter:none}
+.btn.dng{background:transparent;color:#B3261E;border:1px solid #E8A29B}
+.btn.pu{background:var(--purple)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn[aria-pressed="true"]{background:var(--coral);color:#fff;border-color:var(--coral)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 1px 6px rgba(11,36,65,.05)}
+.card+.card{margin-top:14px}
+.card h3{margin:0 0 10px;font-size:16.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card h4{margin:0 0 8px;font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.p-red{background:#FBE6E3;color:#B3261E}.p-grn{background:#DDF3E8;color:#1E8A5C}.p-blu{background:#E6EEF9;color:#2C5FA8}.p-yel{background:#FFF1D6;color:#8A5200}.p-pur{background:#EDE3FA;color:#5B35B0}.p-mut{background:#EEF2F6;color:#475569}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi small{display:block;font-size:12px;color:var(--mut)}
+.kpi b{display:block;font:700 26px/1.15 Montserrat,Inter,sans-serif;margin-top:2px}
+.kpi.t b{color:var(--teal)}.kpi.c b{color:var(--coral)}
+.split{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:16px;align-items:start}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.item:hover{border-color:#3B82E0}
+.item[aria-pressed="true"]{border-color:#3B82E0;box-shadow:0 0 0 2px #DCE9FB}
+.item b{display:block;font-size:14px}
+.item .m{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:3px;font-size:12.5px;color:var(--mut)}
+.upl{display:block;text-align:center;border:1.5px dashed #9FB3CA;border-radius:12px;padding:12px;color:#2C5FA8;font-weight:600;cursor:pointer;font-size:14px}
+.upl:hover{background:#fff}
+.upl input{position:absolute;opacity:0;width:1px;height:1px}
+.upl:focus-within{outline:3px solid #3B82E0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700}
+tr:last-child td{border-bottom:0}
+.mono,pre{font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{margin:0;background:#F4F7FB;border:1px solid var(--line);border-radius:8px;padding:9px 11px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.grid input{width:100%;min-width:92px;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 7px;font:13px ui-monospace,Menlo,monospace}
+.grid input:hover{border-color:var(--line)}
+.grid input:focus{background:#fff;border-color:#3B82E0}
+.grid th input{font-weight:700;font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.grid .hit input{background:#FFF1D6;color:#8A5200;font-weight:700}
+.foot{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;font-size:13.5px;color:var(--mut)}
+.foot input{width:150px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:13px ui-monospace,Menlo,monospace;background:#fff}
+.banner{padding:11px 14px;border-radius:10px;font-size:14px;margin-top:12px;border:1px solid}
+.banner.red{background:#FBE9E6;border-color:#F0C4BD;color:#8F2A20}
+.banner.grn{background:#E3F4EB;border-color:#A8D9BF;color:#17704F}
+.banner.yel{background:#FFF4DF;border-color:#F2D08C;color:#7A4B00}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 12px/1 ui-monospace,Menlo,monospace;padding:5px 8px;border-radius:6px;background:#EEF2F6;color:#334155;border:1px solid var(--line)}
+.empty{padding:34px 18px;text-align:center;color:var(--mut)}
+.muted{color:var(--mut)}
+.fine{font-size:12.5px;color:var(--mut)}
+.errb{background:#FBE9E6;border:1px solid #F0C4BD;border-radius:10px;padding:10px 13px;font:13px/1.55 ui-monospace,Menlo,monospace;color:#8F2A20;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}
+.tk{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.flds{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 10px}
+.flds div{background:#F4F7FB;border-radius:10px;padding:8px 12px}
+.flds small{display:block;font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700}
+.flds b{font-size:14px;overflow-wrap:anywhere}
+.fl{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.ag{border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#F7F9FB;transition:background .4s,border-color .4s}
+.ag.pending{opacity:.6}
+.ag.run{background:#EAF3FF;border-color:#8DB8F2}
+.ag.done{background:#E6F6EC;border-color:#8FD3B0}
+.ag.warn{background:#FFF4E0;border-color:#F2C06B}
+.ag.block{background:#FBE6E3;border-color:#E8A29B}
+.ag.esc{background:#FFF1E4;border-color:#F0B27A}
+.agt{display:flex;gap:10px;align-items:center}
+.agt b{display:block;font-size:15px}
+.agt small{display:block;font-size:12px;color:var(--mut)}
+.agt .pc{margin-left:auto;font-weight:700;font-size:14px}
+.agt svg{width:24px;height:24px;flex:none;color:#2F4B6E}
+.ag.done svg{color:#1E8A5C}.ag.esc svg{color:#C25E12}.ag.block svg{color:#B3261E}.ag.warn svg{color:#8A5200}
+.ag .ds{font-size:13px;color:#334155;margin:6px 0 8px}
+.pb{height:6px;background:#E2E9F1;border-radius:3px;overflow:hidden}
+.pb i{display:block;height:100%;background:#9FB3CA;transition:width .8s}
+.ag.done .pb i{background:#2DB37E}.ag.warn .pb i{background:#E9A23B}.ag.block .pb i{background:#D9534A}.ag.esc .pb i{background:#E56D1B}.ag.run .pb i{background:#3B82E0}
+.agf{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:5px}
+.cn{height:26px;display:flex;justify-content:center;align-items:center;position:relative}
+.cn::before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:2px solid #CBD6E2}
+.cn span{position:relative;background:#fff;border:2px solid #CBD6E2;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#475569}
+.ins .ln{display:flex;align-items:center;gap:9px;font-size:14px;padding:4px 0}
+.ins .ln i{width:9px;height:9px;border-radius:50%;background:#CBD6E2}
+.ins .ln b{margin-left:auto;font-size:13px;color:var(--mut)}
+.ins .ln.g i{background:#2DB37E}.ins .ln.g b{color:#1E8A5C}.ins .ln.o i{background:#E56D1B}.ins .ln.o b{color:#C25E12}
+.pbar{height:10px;border-radius:5px;background:#E2E9F1;overflow:hidden;margin:8px 0}
+.pbar i{display:block;height:100%;transition:width .8s}
+.proc{display:flex;gap:9px;align-items:center;background:#E8F6EE;border:1px solid #BFE5D0;color:#1E8A5C;border-radius:10px;padding:9px 13px;font-size:14px;font-weight:600;margin:6px 0 12px}
+.proc .pl{margin-left:auto;font-size:11px;letter-spacing:.08em;background:#CFEEDC;padding:2px 8px;border-radius:6px}
+.spin{width:14px;height:14px;border:2px solid #9ED8BC;border-top-color:#1E8A5C;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lg{display:flex;gap:12px;padding:10px 0;border-bottom:1px dashed #D5DFEA;animation:in .3s ease both}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.lg .ic{width:34px;height:34px;border-radius:50%;background:#EEF2F6;display:flex;align-items:center;justify-content:center;font-weight:800;color:#334155;font-size:12px;flex:none}
+.lg .bd{flex:1;min-width:0}
+.lg .h{display:flex;justify-content:space-between;font-weight:700;font-size:14px}
+.lg .h span{font:12px ui-monospace,Menlo,monospace;color:var(--mut);font-weight:400}
+.lg p{margin:2px 0 0;font-size:13.5px;color:#334155}
+.lg.hot .bd{background:#FFF7EA;border-radius:8px;padding:6px 10px}
+.kd{font-size:14px;color:var(--mut);font-style:italic}
+.kd.y{color:#8A5200;font-style:normal;font-weight:600}.kd.g{color:#1E8A5C;font-style:normal;font-weight:600}
+.oc{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #EEF2F6}
+.oc:last-child{border:0}
+.av{width:34px;height:34px;border-radius:50%;background:var(--coral);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex:none}
+.oc b{display:block;font-size:14px}.oc small{font-size:12px;color:var(--mut)}
+.oc .st{margin-left:auto}
+.l3{border:2px solid #7B4FD0;background:#FCF8FF}
+.l3 h3{color:#4B2B96}
+.sos{background:#E5484D;color:#fff;font-weight:800;font-size:11px;border-radius:6px;padding:4px 7px}
+.fm label{display:block;font-weight:700;font-size:13px;margin:12px 0 5px}
+.fm textarea{width:100%;min-height:96px;border:1.5px solid #D5C6E8;border-radius:10px;padding:9px 11px;background:#fff;font:13px/1.5 Inter,system-ui,sans-serif;resize:vertical}
+.fm textarea:disabled{background:#F4F1F8;color:#475569}
+.cb{display:flex;gap:10px;align-items:center;margin:12px 0;font-size:14px;cursor:pointer;padding:6px;border-radius:8px}
+.cb input{width:18px;height:18px;accent-color:#3B6FE0}
+.cb.hl{background:#E3F6F2}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.jb table{font-size:13.5px}
+.dot{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.dot i{width:10px;height:10px;border-radius:50%;display:block}
+.dot.ok i{background:#2DB37E}.dot.fail i{background:#E5484D}.dot.hold i{background:#E9A23B}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.chk li:last-child{border:0}
+.yes{color:#1E8A5C;font-weight:700;white-space:nowrap}.no{color:#B3261E;font-weight:700;white-space:nowrap}
+.kbc{border-left:4px solid var(--teal)}
+.kbg{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:14px;margin-top:8px}
+.kbg b{color:var(--mut);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding-top:2px}
+.search{width:100%;max-width:420px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff}
+.ver{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ver:last-child{border:0}
+.toast{position:fixed;right:20px;bottom:20px;z-index:50;display:flex;flex-direction:column;gap:8px}
+.toast div{background:#0B2A4B;color:#fff;font-weight:600;padding:11px 16px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.3);animation:in .3s ease both;display:flex;gap:10px;align-items:center;max-width:380px}
+.toast div::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--teal);flex:none}
+.toast .bad::before{background:#E5484D}
+.chain{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.node{flex:1 1 150px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff}
+.node .e{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700;text-transform:uppercase}
+.node b{display:block;font-size:13.5px;margin-top:2px}
+.arr{align-self:center;color:var(--mut);font-weight:700}
+@media (max-width:1180px){.tk{grid-template-columns:1fr}}
+@media (max-width:860px){.app{grid-template-columns:1fr}.sb{position:static;height:auto;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.sb img{width:140px;margin:0 12px 0 0}.sb h6{display:none}.nav{width:auto}.split,.fl{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.cdt{margin-left:auto;font:700 13px ui-monospace,Menlo,monospace;color:#3B82E0;background:#E7F0FC;border-radius:999px;padding:2px 10px}
+.sb a.ext{display:flex;gap:8px;align-items:center;margin:4px 0 0;padding:10px;border-radius:9px;background:rgba(255,255,255,.07);color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+.sb a.ext:hover{background:rgba(255,255,255,.14)}
+.sb a.ext small{display:block;font-weight:400;font-size:12px;color:#9FB2C9}
+.e3 td.cf input{background:#FDE7E5;border-color:#E8A29B}.e3 td.gp input{background:#FFF4D6;border-color:#EBC36A}.e3 td.vr input{background:#E7F0FC;border-color:#A9C6EE}
+.e3 th.rl{width:130px;white-space:nowrap}
+.iss{border-left:5px solid #E5484D;background:#fff;border-radius:10px;padding:12px 14px;margin-top:10px;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.iss.w{border-left-color:#3B82E0}.iss.y{border-left-color:#E5A117}
+.iss h4{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.iss p{margin:2px 0 8px;font-size:13.5px;color:var(--mut)}
+.stp{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.stp i{width:12px;height:12px;border-radius:50%;background:#CBD6E2;flex:none}.stp.run i{background:#3B82E0;animation:pu 1s infinite}.stp.done i{background:#2DB37E}
+@keyframes pu{50%{opacity:.3}}
+.gold{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:14px}.gold b{color:var(--mut);font-weight:600}.gold .un{color:#B3261E;font-weight:600}
+.selc label{display:block;font-size:12px;font-weight:700;color:#4B6584;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}.selc select{width:100%;font:inherit;font-size:16px;font-weight:600;padding:10px 12px;border:1.5px solid #9FB3CA;border-radius:10px;background:#fff;color:#0B2441}.selc select:focus{outline:3px solid #3B82E0}.hint{margin:6px 0 10px;padding:8px 12px;background:#F2F7FD;border-left:3px solid #3B82E0;border-radius:6px;font-size:13.5px}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sb"><img src="pulsar-logo.png" alt="PULSAR"><h6>WORKSPACE</h6><nav id="nav" aria-label="Main"></nav>
+<h6>RELATED DEMO</h6><a class="ext" href="billing-data-foundation.html" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span>Billing data foundation<small>Opens the full demo in a new tab</small></span></a><h6>MODE</h6><div style="padding:0 8px;font-size:12.5px;line-height:1.5;color:#9FB2C9">Synthetic data. Simulated agents. Template, job and element names are illustrative. Coforge targets: 70 to 85% of L1 and L1.5 incidents resolved autonomously, up to 50% lower support cost over a 5-year term. Not RevPort results.</div></aside>
+<div><div class="main" style="padding-bottom:0"><div class="tools" style="justify-content:flex-end"><span class="tag">SYNTHETIC DATA</span><span class="tag">SIMULATED AGENTS</span><button class="btn ghost sm" id="speed" type="button" aria-pressed="false">Fast agents</button><button class="btn ghost sm" id="reset" type="button">Reset demo</button></div></div>
+<main class="main" id="main" style="padding-top:8px"></main></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+var MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4})}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function pad(n){return ('00'+n).slice(-3)}
+function hm(m){return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+(m%60)).slice(-2)}
+
+var inv6=function(x){return Number((1/x).toFixed(6))};
+var FX1=[['EUR',1.0900],['GBP',1.2650],['JPY',0.0067],['CHF',1.1350]];
+/* One scenario file per input type, plus a second where the story is worth telling. Names, columns and values are synthetic. */
+var FILE_DEFS={
+ A:{id:'A',inp:'nav',custodian:'Custodian A',name:'custa_nav_20261210.xlsx',footer:8412350,
+  hint:'Price_Date arrives as YYYY-MM-DD and an extra Accrued_Income column appears. Both are format-class changes.',
+  cols:['Account_No','Security_ID','Quantity','Market_Value','Price_Date','Currency','Accrued_Income'],
+  rows:[['AC-1001','SEC-US01',12000,2150000,'2026-12-10','USD',8120.5],
+        ['AC-1001','SEC-US02',9000,1840350,'2026-12-10','USD',6410.25],
+        ['AC-1002','SEC-GB01',15000,1260000,'2026-12-10','USD',4980],
+        ['AC-1003','SEC-US03',20000,2010000,'2026-12-10','USD',7255.75],
+        ['AC-1004','SEC-EU01',8000,1152000,'2026-12-10','USD',3100]]},
+ B:{id:'B',inp:'nav',custodian:'Custodian B',name:'custb_nav_31DEC2026.xlsx',footer:8565500,
+  hint:'Price_Date arrives as DD-MMM-YYYY. After file A has been fixed and a runbook published, the same kind of change is applied without paging anyone.',
+  cols:['Account_No','Security_ID','Quantity','Market_Value','Price_Date','Currency','Accrued_Income'],
+  rows:[['AC-2001','SEC-US04',11000,1930000,'31-DEC-2026','USD',5200],
+        ['AC-2001','SEC-US05',14000,2200500,'31-DEC-2026','USD',7010.5],
+        ['AC-2002','SEC-GB02',9500,1475000,'31-DEC-2026','USD',3880],
+        ['AC-2003','SEC-US06',10500,1640000,'31-DEC-2026','USD',4120.75],
+        ['AC-2004','SEC-EU02',7000,1320000,'31-DEC-2026','USD',2950]]},
+ C:{id:'C',inp:'nav',custodian:'Custodian C',name:'custc_nav_20270104.xlsx',footer:8499750,
+  hint:'Market_Value_000 is in thousands. Changing how an amount is read is value-class, so two roles must approve.',
+  cols:['Account_No','Security_ID','Quantity','Market_Value_000','Price_Date','Currency'],
+  rows:[['AC-3001','SEC-US07',13000,2205,'2027-01-04','USD'],
+        ['AC-3001','SEC-US08',8000,1790.25,'2027-01-04','USD'],
+        ['AC-3002','SEC-GB03',10000,1305.5,'2027-01-04','USD'],
+        ['AC-3003','SEC-US09',16000,1998,'2027-01-04','USD'],
+        ['AC-3004','SEC-EU03',6500,1201,'2027-01-04','USD']]},
+ TX1:{id:'TX1',inp:'txn',custodian:'Custodian D',name:'custd_txn_20261211.csv',footer:643200,
+  hint:'The custodian spells transaction types out (PURCHASE, SALE, SUBSCRIPTION) instead of BUY, SELL, SUB. Mapping a code changes how a value is read, so two roles approve.',
+  cols:['Account_No','Trade_Date','Settle_Date','Txn_Type','Amount','Currency'],
+  rows:[['AC-1001','2026-12-09','2026-12-11','PURCHASE',250000,'USD'],
+        ['AC-1001','2026-12-09','2026-12-11','SUBSCRIPTION',120000,'USD'],
+        ['AC-1002','2026-12-09','2026-12-11','REDEMPTION',-45000,'USD'],
+        ['AC-1003','2026-12-10','2026-12-14','DIVIDEND',8200,'USD'],
+        ['AC-1004','2026-12-10','2026-12-14','PURCHASE',310000,'USD']]},
+ TX2:{id:'TX2',inp:'txn',custodian:'Order system B',name:'ordb_txn_20261215.csv',footer:368100,
+  hint:'The order system renamed Amount to Net_Amount. The values are the same, so this is a format-class mapping that a person approves.',
+  cols:['Account_No','Trade_Date','Settle_Date','Txn_Type','Net_Amount','Currency'],
+  rows:[['AC-2001','2026-12-14','2026-12-16','SELL',-90000,'USD'],
+        ['AC-2001','2026-12-14','2026-12-16','BUY',400000,'USD'],
+        ['AC-2002','2026-12-14','2026-12-16','DIV',5100,'USD'],
+        ['AC-2003','2026-12-14','2026-12-16','SUB',75000,'USD'],
+        ['AC-2004','2026-12-14','2026-12-16','RED',-22000,'USD']]},
+ TX3:{id:'TX3',inp:'txn',custodian:'Custodian E',name:'custe_txn_20261216.csv',footer:310000,
+  hint:'Two rows arrive with no Amount. A template cannot invent an amount, so the file goes back to the custodian contact.',
+  cols:['Account_No','Trade_Date','Settle_Date','Txn_Type','Amount','Currency'],
+  rows:[['AC-3001','2026-12-15','2026-12-17','BUY',150000,'USD'],
+        ['AC-3002','2026-12-15','2026-12-17','SELL','','USD'],
+        ['AC-3003','2026-12-15','2026-12-17','SUB',160000,'USD'],
+        ['AC-3004','2026-12-15','2026-12-17','RED','','USD']]},
+ AC1:{id:'AC1',inp:'acct',custodian:'CRM export',name:'crm_accounts_20261212.xml',footer:4,
+  hint:'The CRM renamed Bill_To to Billing_Contact. The data is identical, so the agents propose a mapping and a person approves the first time. The trailer record count is 4.',
+  cols:['Account_No','Client_Id','Billing_Group','Billing_Contact','Open_Date','Status'],
+  rows:[['AC-4001','CL-100','BG-US','Treasury, Harbour Pension','2021-03-15','ACTIVE'],
+        ['AC-4002','CL-100','BG-US','Treasury, Harbour Pension','2022-06-01','ACTIVE'],
+        ['AC-4003','CL-200','BG-EU','Finance, Lumen Foundation','2020-11-20','ACTIVE'],
+        ['AC-4004','CL-300','BG-UK','Operations, Fenwick Trust','2023-01-09','SUSPENDED']]},
+ AC2:{id:'AC2',inp:'acct',custodian:'Reference data',name:'refdata_accounts_20261219.xml',footer:5,
+  hint:'A second source renames the same field to Invoice_Contact. Same kind of change as AC1, so the runbook applies it automatically.',
+  cols:['Account_No','Client_Id','Billing_Group','Invoice_Contact','Open_Date','Status'],
+  rows:[['AC-5001','CL-400','BG-US','Treasury, Kestrel Capital','2019-08-02','ACTIVE'],
+        ['AC-5002','CL-400','BG-US','Treasury, Kestrel Capital','2020-02-14','ACTIVE'],
+        ['AC-5003','CL-500','BG-EU','Finance, Orchard Fund','2022-09-30','ACTIVE'],
+        ['AC-5004','CL-500','BG-EU','Finance, Orchard Fund','2023-04-11','CLOSED'],
+        ['AC-5005','CL-600','BG-UK','Operations, Sable Partners','2021-12-05','ACTIVE']]},
+ AC3:{id:'AC3',inp:'acct',custodian:'CRM export',name:'crm_accounts_20261222.xml',footer:4,
+  hint:'A new Status value, DORMANT, appears. Adding a status to the allowed list changes what the data means, so two roles approve.',
+  cols:['Account_No','Client_Id','Billing_Group','Bill_To','Open_Date','Status'],
+  rows:[['AC-6001','CL-700','BG-US','Treasury, Alder Endowment','2018-05-21','ACTIVE'],
+        ['AC-6002','CL-700','BG-US','Treasury, Alder Endowment','2019-10-03','DORMANT'],
+        ['AC-6003','CL-800','BG-UK','Finance, Birch Retirement','2021-02-17','ACTIVE'],
+        ['AC-6004','CL-800','BG-UK','Finance, Birch Retirement','2022-08-29','DORMANT']]},
+ FE1:{id:'FE1',inp:'fee',custodian:'Contract capture',name:'contract_fee_terms_C100.xlsx',footer:150,
+  hint:'The contract is captured in percent (Rate_pct) but RevPort needs basis points. That changes how a rate is read, so two roles approve.',
+  cols:['Client_Id','Schedule_Id','Tier_From','Tier_To','Rate_pct','Effective_From'],
+  rows:[['C-100','S-100',0,50000000,0.45,'2027-01-01'],
+        ['C-100','S-100',50000000,100000000,0.40,'2027-01-01'],
+        ['C-100','S-100',100000000,250000000,0.35,'2027-01-01'],
+        ['C-100','S-100',250000000,1000000000,0.30,'2027-01-01']]},
+ FE2:{id:'FE2',inp:'fee',custodian:'Contract capture',name:'contract_fee_terms_C200.xlsx',footer:160,
+  hint:'One tier has Rate_bps of "TBC" because the contract is still being negotiated. No template change can fix that, so it goes back to the owner.',
+  cols:['Client_Id','Schedule_Id','Tier_From','Tier_To','Rate_bps','Effective_From'],
+  rows:[['C-200','S-200',0,25000000,55,'2027-01-01'],
+        ['C-200','S-200',25000000,100000000,45,'2027-01-01'],
+        ['C-200','S-200',100000000,500000000,'TBC','2027-01-01'],
+        ['C-200','S-200',500000000,1000000000,25,'2027-01-01']]},
+ FE3:{id:'FE3',inp:'fee',custodian:'Contract capture',name:'contract_fee_terms_C300.xlsx',footer:160,
+  hint:'Effective_From arrives as DD-MMM-YYYY. A format-class change that a person approves.',
+  cols:['Client_Id','Schedule_Id','Tier_From','Tier_To','Rate_bps','Effective_From'],
+  rows:[['C-300','S-300',0,25000000,55,'01-JAN-2027'],
+        ['C-300','S-300',25000000,100000000,45,'01-JAN-2027'],
+        ['C-300','S-300',100000000,500000000,35,'01-JAN-2027'],
+        ['C-300','S-300',500000000,1000000000,25,'01-JAN-2027']]},
+ FX1:{id:'FX1',inp:'fx',custodian:'Market data provider',name:'fx_rates_20261214.csv',footer:3.4916,
+  hint:'Rate_Date arrives as YYYYMMDD. The checksum from the provider is 3.4916.',
+  cols:['Rate_Date','From_Ccy','To_Ccy','Rate'],
+  rows:[['20261214','EUR','USD',1.0850],['20261214','GBP','USD',1.2700],['20261214','JPY','USD',0.0066],['20261214','CHF','USD',1.1300]]},
+ FX2:{id:'FX2',inp:'fx',custodian:'Market data provider B',name:'fx_rates_alt_20261215.csv',footer:3.4967,
+  hint:'This provider quotes units per USD, the other way round. The checksum fails and the fix changes how a rate is read, so two roles approve.',
+  cols:['Rate_Date','From_Ccy','To_Ccy','Rate'],
+  rows:FX1.map(function(r){return ['2026-12-15',r[0],'USD',inv6(r[1])]})},
+ FX3:{id:'FX3',inp:'fx',custodian:'Market data provider',name:'fx_rates_20261216.csv',footer:3.4916,
+  hint:'The CHF rate is missing from the provider file. Nothing in the template can supply it, so the file goes back to Data operations.',
+  cols:['Rate_Date','From_Ccy','To_Ccy','Rate'],
+  rows:[['2026-12-16','EUR','USD',1.0850],['2026-12-16','GBP','USD',1.2700],['2026-12-16','JPY','USD',0.0066],['2026-12-16','CHF','USD','']]},
+ AJ1:{id:'AJ1',inp:'adj',custodian:'Billing operations',name:'adjustments_upload_20261216.csv',footer:-30.5,
+  hint:'The preparer added a Comments column. RevPort does not use it, so it is ignored once a person approves.',
+  cols:['Account_No','Adj_Type','Amount','Reason','Approver','Comments'],
+  rows:[['AC-1001','CREDIT',-1200,'Fee waiver Q4','M. Rao','Per client email'],
+        ['AC-1002','CREDIT',-350.5,'Rate correction','M. Rao','See ticket'],
+        ['AC-1003','CHARGE',2500,'Out-of-pocket expenses','S. Iyer','Invoice attached'],
+        ['AC-1004','WAIVE',-980,'Goodwill','S. Iyer','']]},
+ AJ2:{id:'AJ2',inp:'adj',custodian:'Billing operations',name:'adjustments_upload_20261217.csv',footer:-1950,
+  hint:'Two rows have no Approver. No template change can invent an approver, so the agents return the file to its owner.',
+  cols:['Account_No','Adj_Type','Amount','Reason','Approver'],
+  rows:[['AC-2001','CREDIT',-500,'Late fee reversal','M. Rao'],
+        ['AC-2002','CREDIT',-2200,'Billing error','' ],
+        ['AC-2003','CHARGE',1500,'Set-up fee','S. Iyer'],
+        ['AC-2004','WAIVE',-750,'Goodwill','']]}
+ ,AJ3:{id:'AJ3',inp:'adj',custodian:'Billing operations',name:'adjustments_upload_20261218.csv',footer:-50,
+  hint:'The preparer typed short codes (CR, WV, CHG). Mapping them to CREDIT, WAIVE and CHARGE changes how a value is read, so two roles approve.',
+  cols:['Account_No','Adj_Type','Amount','Reason','Approver'],
+  rows:[['AC-3001','CR',-500,'Late fee reversal','M. Rao'],
+        ['AC-3002','WV',-750,'Goodwill','S. Iyer'],
+        ['AC-3003','CHG',1500,'Set-up fee','M. Rao'],
+        ['AC-3004','CR',-300,'Rate correction','S. Iyer']]}
+};
+
+/* What RevPort needs, per input. The template, loader and staging names are illustrative. */
+var INPUTS=[
+ {id:'nav',name:'Custodian NAV and holdings',short:'Excel or CSV from each custodian',source:'Custodian file, Excel or CSV',xml:'<Holdings>',row:'Holding',loader:'LD_NAV',loaderText:'LD_NAV, daily 06:00',sched:'Daily 06:00',staging:'STG_HOLDINGS',owner:'Data operations',drives:'The asset value each fee is charged on.',runLabel:'Run loader job LD_NAV',
+  breaks:[['Date format changes','format'],['New, renamed or reordered columns','format'],['Amounts in different units, or currency changes','value'],['File missing or late','owner']]},
+ {id:'txn',name:'Transactions and cash flows',short:'CSV from custodian or order system',source:'CSV from custodian or order system',xml:'<Transactions>',row:'Transaction',loader:'LD_TXN',loaderText:'LD_TXN, daily 06:30',sched:'Daily 06:30',staging:'STG_TXN',owner:'Data operations',drives:'Flow-adjusted fee basis and billable flows.',runLabel:'Run loader job LD_TXN',
+  breaks:[['Settle or trade date format changes','format'],['Transaction type codes change','value'],['Duplicate or late flows','owner']]},
+ {id:'acct',name:'Client and account master',short:'XML export from CRM or reference data',source:'XML export from CRM or reference data',xml:'<Accounts>',row:'Account',loader:'LD_ACCT',loaderText:'LD_ACCT, on change',sched:'On change',staging:'STG_ACCOUNT',owner:'Client service',drives:'Who is billed, bill-to details and billing group.',runLabel:'Run loader job LD_ACCT',
+  breaks:[['Extra fields in the export','format'],['New billing group or status value','value'],['Account missing from the master','owner']]},
+ {id:'fee',name:'Fee schedules and contract terms',short:'Excel or PDF captured through a template',source:'Excel or PDF contract terms',xml:'<FeeSchedules>',row:'FeeTier',loader:'LD_FEE',loaderText:'LD_FEE, on change',sched:'On change',staging:'STG_FEE',owner:'Billing operations',drives:'Rates, tiers, minimums and effective dates.',runLabel:'Run loader job LD_FEE',
+  breaks:[['Rate captured in percent instead of basis points','value'],['Effective date format changes','format'],['Scanned contract not captured','owner']]},
+ {id:'fx',name:'FX and market rates',short:'CSV from a market data provider',source:'CSV from market data provider',xml:'<FxRates>',row:'FxRate',loader:'LD_FX',loaderText:'LD_FX, daily 05:30',sched:'Daily 05:30',staging:'STG_FX',owner:'Data operations',drives:'Converts the fee basis into the billing currency.',runLabel:'Run loader job LD_FX',
+  breaks:[['Date format changes','format'],['Rate quoted the other way round','value'],['Missing rate for a currency','owner']]},
+ {id:'adj',name:'Manual adjustments',short:'Entered or uploaded in the RevPort screens',source:'Manual entry or upload in the UI',xml:'<Adjustments>',row:'Adjustment',loader:'UPLOAD',loaderText:'RevPort upload screen, manual',sched:'Manual',staging:'STG_ADJ',owner:'Billing operations',drives:'Credits, waivers and one-off charges.',runLabel:'Upload in RevPort (simulated)',
+  breaks:[['Credit without approver or reason','owner'],['Extra columns in the upload','format'],['Wrong account number','owner']]}
+];
+var CLASSPILL={format:['p-blue','Agent proposes, person approves'],value:['p-warn','A person decides'],owner:['p-mute','Operations follows up']};
+function INP(id){return INPUTS.filter(function(x){return x.id===id})[0]}
+
+/* ============ Template, loader and agent logic ============ */
+function newTpl(id){
+ var T=function(src,xml,stg,type,o){var c={src:src,xml:xml,stg:stg,type:type,required:type==='text'};for(var k in (o||{}))c[k]=o[k];if(type==='number'&&!c.alias)c.alias=[];return c};
+ var d=function(f){return {formats:[f]}};
+ var base={version:1,ignoreUnmapped:false};
+ var t={
+  nav:{name:'NAV_CUST',ctl:{col:'MarketValue',label:'the custodian footer',foot:'Control total from the custodian footer'},cols:[
+   T('Account_No','AccountNumber','ACCT_NO','text'),T('Security_ID','SecurityId','SEC_ID','text'),T('Quantity','Quantity','QTY','number'),
+   T('Market_Value','MarketValue','MKT_VAL','number'),T('Price_Date','PriceDate','PRICE_DT','date',d('DD/MM/YYYY')),T('Currency','Currency','CCY','text')]},
+  txn:{name:'TXN_CUST',ctl:{col:'Amount',label:'the net cash flow in the footer',foot:'Net cash flow from the file footer'},cols:[
+   T('Account_No','AccountNumber','ACCT_NO','text'),T('Trade_Date','TradeDate','TRADE_DT','date',d('YYYY-MM-DD')),T('Settle_Date','SettleDate','SETTLE_DT','date',d('YYYY-MM-DD')),
+   T('Txn_Type','TxnType','TXN_TYPE','code',{codes:['BUY','SELL','SUB','RED','DIV']}),T('Amount','Amount','AMT','number'),T('Currency','Currency','CCY','text')]},
+  acct:{name:'ACCT_MAP',ctl:{count:true,label:'the record count in the export trailer',foot:'Record count in the export trailer'},cols:[
+   T('Account_No','AccountNumber','ACCT_NO','text'),T('Client_Id','ClientId','CLIENT_ID','text'),T('Billing_Group','BillingGroup','BILL_GRP','code',{codes:['BG-US','BG-EU','BG-UK']}),
+   T('Bill_To','BillTo','BILL_TO','text'),T('Open_Date','OpenDate','OPEN_DT','date',d('YYYY-MM-DD')),T('Status','Status','STATUS','code',{codes:['ACTIVE','CLOSED','SUSPENDED']})]},
+  fee:{name:'FEE_TERMS',ctl:{col:'RateBps',label:'the rate checksum from the contract register',foot:'Rate checksum from the contract register (bps)'},cols:[
+   T('Client_Id','ClientId','CLIENT_ID','text'),T('Schedule_Id','ScheduleId','SCHED_ID','text'),T('Tier_From','TierFrom','TIER_FROM','number'),T('Tier_To','TierTo','TIER_TO','number'),
+   T('Rate_bps','RateBps','RATE_BPS','number'),T('Effective_From','EffectiveFrom','EFF_FROM','date',d('YYYY-MM-DD'))]},
+  fx:{name:'FX_RATES',ctl:{col:'Rate',label:'the provider checksum',foot:'Rate checksum from the provider'},cols:[
+   T('Rate_Date','RateDate','RATE_DT','date',d('YYYY-MM-DD')),T('From_Ccy','FromCurrency','FROM_CCY','text'),T('To_Ccy','ToCurrency','TO_CCY','text'),
+   T('Rate','Rate','RATE','number',{invertible:true})]},
+  adj:{name:'ADJ_UPLOAD',ctl:{col:'Amount',label:'the batch total on the cover sheet',foot:'Batch total on the upload cover sheet'},cols:[
+   T('Account_No','AccountNumber','ACCT_NO','text'),T('Adj_Type','AdjType','ADJ_TYPE','code',{codes:['CREDIT','WAIVE','CHARGE']}),T('Amount','Amount','AMT','number'),
+   T('Reason','Reason','REASON','text'),T('Approver','Approver','APPROVER','text')]}}[id];
+ t.version=1;t.ignoreUnmapped=false;return t}
+function tplFields(t){
+ var rows=t.cols.map(function(c){
+  var rule;
+  if(c.type==='date')rule='Date not in: '+c.formats.join(', ');
+  else if(c.type==='number'){rule='Not a number';if(c.invert)rule+='. Read as the inverse (1 ÷ rate)';if(c.alias&&c.alias.length)rule+='. Also accepts '+c.alias.map(function(a){return a.scale===1?a.src:a.src+' ×'+a.scale}).join(', ')}
+  else if(c.type==='code'){rule='Code not in: '+c.codes.join(', ');if(c.map&&Object.keys(c.map).length)rule+='. Also reads '+Object.keys(c.map).map(function(x){return x+' as '+c.map[x]}).join(', ')}
+  else rule='Blank';
+  return [c.src,c.xml,c.stg,c.type,rule]});
+ rows.push(['Any other column','None','None','None',t.ignoreUnmapped?'Ignored':'File rejected: column not in template']);
+ return rows}
+function dfmt(v){
+ if(/^\d{4}-\d{2}-\d{2}$/.test(v))return 'YYYY-MM-DD';
+ if(/^\d{2}\/\d{2}\/\d{4}$/.test(v))return 'DD/MM/YYYY';
+ if(/^\d{2}-[A-Z]{3}-\d{4}$/.test(v))return 'DD-MMM-YYYY';
+ if(/^\d{8}$/.test(v))return 'YYYYMMDD';
+ return 'unknown'}
+function toISO(v){var f=dfmt(v),p;
+ if(f==='DD/MM/YYYY'){p=v.split('/');return p[2]+'-'+p[1]+'-'+p[0]}
+ if(f==='DD-MMM-YYYY'){p=v.split('-');return p[2]+'-'+('0'+(MON.indexOf(p[1])+1)).slice(-2)+'-'+p[0]}
+ if(f==='YYYYMMDD')return v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6,8);
+ return v}
+function mapFile(F,t){
+ var issues=[],idx=[],used={};
+ t.cols.forEach(function(c){
+  var i=F.cols.indexOf(c.src),sc=1;
+  if(i<0&&c.alias){c.alias.forEach(function(a){var j=F.cols.indexOf(a.src);if(i<0&&j>=0){i=j;sc=a.scale}})}
+  if(i<0){issues.push({kind:'missing',col:c.src});idx.push(null)}else{idx.push({i:i,sc:sc});used[i]=1}
+ });
+ F.cols.forEach(function(n,i){if(!used[i]&&!t.ignoreUnmapped)issues.push({kind:'extra',col:n})});
+ t.cols.forEach(function(c,k){
+  if(!idx[k])return;
+  var seenFmt={},blanks=[],badnum=null,badcodes=[];
+  F.rows.forEach(function(r,ri){
+   var s=String(r[idx[k].i]).trim();
+   if(s===''){blanks.push(ri+1);return}
+   if(c.type==='code'&&c.map&&c.map[s]!=null)s=c.map[s];
+   if(c.type==='number'&&isNaN(Number(s))&&badnum===null)badnum=s;
+   if(c.type==='date'){var d=dfmt(s);if(c.formats.indexOf(d)<0&&!seenFmt[d]){seenFmt[d]=1;issues.push({kind:'datefmt',col:c.src,found:d,accepted:c.formats.slice()})}}
+   if(c.type==='code'&&c.codes.indexOf(s)<0&&badcodes.indexOf(s)<0)badcodes.push(s)});
+  if(badnum!==null)issues.push({kind:'badnum',col:c.src,found:badnum});
+  if(blanks.length)issues.push({kind:'blank',col:c.src,rows:blanks});
+  if(badcodes.length)issues.push({kind:'badcode',col:c.src,found:badcodes,codes:c.codes.slice()})});
+ var res={ok:issues.length===0,issues:issues,rows:[],sum:0,footer:F.footer,reconciles:false};
+ if(res.ok){
+  F.rows.forEach(function(r){var o={};
+   t.cols.forEach(function(c,k){var v=r[idx[k].i];
+    if(c.type==='date')v=toISO(String(v).trim());
+    else if(c.type==='number'){v=Number((Number(v)*idx[k].sc).toFixed(6));if(c.invert)v=inv6(v)}
+    else{v=String(v).trim();if(c.type==='code'&&c.map&&c.map[v]!=null)v=c.map[v]}
+    o[c.xml]=v});
+   res.rows.push(o)});
+  res.sum=t.ctl.count?res.rows.length:res.rows.reduce(function(a,o){return a+o[t.ctl.col]},0);
+  res.reconciles=F.footer===null||F.footer===undefined||Math.abs(res.sum-F.footer)<0.005;
+  if(!res.reconciles){res.ok=false;res.issues.push({kind:'control',expected:F.footer,found:res.sum})}
+ }
+ return res}
+function candidateFor(F,t,col){
+ var tc=t.cols.filter(function(c){return c.src===col})[0];
+ if(!tc||!t.ctl.col||tc.xml!==t.ctl.col||F.footer===null||F.footer===undefined)return null;
+ var stem=col.split('_')[0],cand=null;
+ F.cols.forEach(function(n){if(!cand&&n!==col&&n.indexOf(stem)===0&&!t.cols.some(function(c){return c.src===n}))cand=n});
+ if(!cand)return null;
+ var ci=F.cols.indexOf(cand),sum=F.rows.reduce(function(a,r){return a+Number(r[ci])},0);
+ if(!sum||isNaN(sum))return null;
+ var r=F.footer/sum,scale=Math.pow(10,Math.round(Math.log(Math.abs(r))/Math.LN10));
+ if(Math.abs(sum*scale-F.footer)>Math.abs(F.footer)*0.0005+0.005)return null;
+ return {name:cand,sum:sum,scale:scale}}
+function applyChanges(t,ch){
+ ch.forEach(function(c){
+  if(c.type==='accept-date-format')t.cols.forEach(function(k){if(k.src===c.col&&k.formats.indexOf(c.fmt)<0)k.formats.push(c.fmt)});
+  if(c.type==='ignore-unmapped')t.ignoreUnmapped=true;
+  if(c.type==='map-scaled')t.cols.forEach(function(k){if(k.src===c.to){k.alias=k.alias||[];k.alias.push({src:c.src,scale:c.scale})}});
+  if(c.type==='map-renamed')t.cols.forEach(function(k){if(k.src===c.to){k.alias=k.alias||[];k.alias.push({src:c.src,scale:1})}});
+  if(c.type==='map-code')t.cols.forEach(function(k){if(k.src===c.col){k.map=k.map||{};for(var x in c.pairs)k.map[x]=c.pairs[x]}});
+  if(c.type==='add-code')t.cols.forEach(function(k){if(k.src===c.col)c.codes.forEach(function(x){if(k.codes.indexOf(x)<0)k.codes.push(x)})});
+  if(c.type==='invert-rate')t.cols.forEach(function(k){if(k.src===c.col)k.invert=true});
+ });
+ return t}
+function chText(c){
+ if(c.type==='accept-date-format')return c.col+' also accepts '+c.fmt;
+ if(c.type==='ignore-unmapped')return 'Ignore columns not in the template ('+c.cols.join(', ')+')';
+ if(c.type==='map-scaled')return 'Map '+c.src+' to '+c.to+' and multiply by '+c.scale;
+
+ if(c.type==='map-renamed')return 'Map '+c.src+' to '+c.to+' (same data, new name)';
+ if(c.type==='map-code')return c.col+': read '+Object.keys(c.pairs).map(function(x){return x+' as '+c.pairs[x]}).join(', ');
+ if(c.type==='add-code')return c.col+': add '+c.codes.join(', ')+' to the allowed values';
+ if(c.type==='invert-rate')return 'Read '+c.col+' as the inverse of the quoted rate (1 ÷ rate)';
+ if(c.type==='return-to-owner')return 'No template change: return the file to its owner to complete or correct '+c.cols.join(', ');
+ return 'Manual review of the template'}
+var SYN={PURCHASE:'BUY',SALE:'SELL',SUBSCRIPTION:'SUB',REDEMPTION:'RED',DIVIDEND:'DIV',CR:'CREDIT',WV:'WAIVE',CHG:'CHARGE'};
+function propose(F,t){
+ var r=mapFile(F,t),ch=[],extra=[],missing=[],owner=[];
+ r.issues.forEach(function(i){
+  if(i.kind==='datefmt')ch.push({type:'accept-date-format',col:i.col,fmt:i.found,cls:'format'});
+  else if(i.kind==='extra')extra.push(i.col);
+  else if(i.kind==='blank'||i.kind==='badnum')owner.push(i.col);
+  else if(i.kind==='badcode'){
+   var pairs={},add=[],n=0;
+   i.found.forEach(function(x){var y=SYN[x.toUpperCase()];if(y&&i.codes.indexOf(y)>=0){pairs[x]=y;n++}else add.push(x)});
+   if(n)ch.push({type:'map-code',col:i.col,pairs:pairs,cls:'value'});
+   if(add.length)ch.push({type:'add-code',col:i.col,codes:add,cls:'value'})}
+  else if(i.kind==='missing')missing.push(i.col);
+  else if(i.kind==='control'){
+   var fixed=false;
+   t.cols.forEach(function(c){if(c.invertible&&!fixed){var t2=clone(t);applyChanges(t2,[{type:'invert-rate',col:c.src}]);if(mapFile(F,t2).ok){fixed=true;ch.push({type:'invert-rate',col:c.src,cls:'value'})}}});
+   if(!fixed)ch.push({type:'manual',cls:'value'})}
+ });
+ if(owner.length)return {changes:[{type:'return-to-owner',cols:uniq(owner),cls:'owner'}],issues:r.issues,dry:r};
+ var used=[];
+ missing.forEach(function(col){
+  var c=candidateFor(F,t,col);
+  if(c){ch.push({type:'map-scaled',src:c.name,to:col,scale:c.scale,cls:'value'});used.push(c.name)}
+  else if(missing.length===1&&extra.length===1){ch.push({type:'map-renamed',src:extra[0],to:col,cls:'format'});used.push(extra[0])}
+  else ch.push({type:'manual',cls:'value'})});
+ extra=extra.filter(function(n){return used.indexOf(n)<0});
+ if(extra.length)ch.push({type:'ignore-unmapped',cols:extra,cls:'format'});
+ if(!ch.length&&r.issues.length)ch.push({type:'manual',cls:'value'});
+ var dry=mapFile(F,applyChanges(clone(t),ch));
+ return {changes:ch,issues:r.issues,dry:dry}}
+function describe(i,F){
+ var t=S.tpls[F.inp];
+ if(i.kind==='datefmt')return i.col+' now arrives as '+i.found+'. The template accepts '+i.accepted.join(', ')+'.';
+ if(i.kind==='extra')return 'Column '+i.col+' is not in the template.';
+ if(i.kind==='badnum')return i.col+' has a value that is not a number ('+(i.found===''?'blank':'"'+i.found+'"')+').';
+ if(i.kind==='badcode')return i.col+' has '+i.found.map(function(x){return '"'+x+'"'}).join(', ')+', which is not in the list ('+i.codes.join(', ')+').';
+ if(i.kind==='blank')return i.col+' is blank in row'+(i.rows.length>1?'s ':' ')+i.rows.join(', ')+' and is required.';
+ if(i.kind==='control')return 'XML total '+fmt(i.found)+' does not match '+t.ctl.label+' ('+fmt(i.expected)+').';
+ var c=candidateFor(F,t,i.col);
+ return i.col+' is missing.'+(c?' '+c.name+' looks like the same field scaled by '+c.scale+': rows total '+fmt(c.sum)+', control '+fmt(F.footer)+'.':'')}
+
+function kbFor(types,inp){return S.kedb.filter(function(k){return k.inp===inp&&types.every(function(t){return k.types.indexOf(t)>=0})})[0]||null}
+function policy(p,inp){
+ var t=S.tpls[inp],types=p.changes.map(function(c){return c.type});
+ var allFmt=p.changes.length>0&&p.changes.every(function(c){return c.cls==='format'});
+ var prec=p.changes.length>0&&types.indexOf('manual')<0&&!!kbFor(types,inp);
+ var conds=[
+  {t:'Dry run in staging passes',short:'the dry run does not pass',ok:p.dry.ok},
+  {t:'Control totals reconcile with '+t.ctl.label,short:'totals do not reconcile',ok:p.dry.reconciles,
+   note:(!allFmt&&p.dry.reconciles&&p.dry.rows.length)?'Only true if the assumption behind the change is right.':''},
+  {t:'Format-class change only: no amounts, quantities, rates or currency',short:'it would change how a value is read',ok:allFmt},
+  {t:'A human-approved runbook in the KEDB covers this type of change',short:'no human-approved runbook covers this type of change',ok:prec}];
+ return {conds:conds,auto:conds.every(function(c){return c.ok})}}
+function clock(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2)}
+
+/* ============ Billing Entity 360 ============ */
+var E_SYS=['CRM','Reference data','Contracts','RevPort'];
+var E_ATT=[['client','Client'],['billing','Billing entity'],['paying','Paying entity'],['tax','Tax ID'],['aliases','Aliases']];
+function e360Init(){
+ var mk=function(a,b,c,d){return {'CRM':a,'Reference data':b,'Contracts':c,'RevPort':d}};
+ var r=function(cl,bi,pa,tx,al){return {client:cl,billing:bi,paying:pa,tax:tx,aliases:al}};
+ return {sel:'NW',run:null,checked:{},reg:{},assigned:{},invoiced:{},log:[],
+  data:{
+   NW:{name:'Northwind Capital',sys:mk(
+     r('Northwind Capital','Northwind Capital Partners LP','Northwind Capital Partners LP','12-3456789','Northwind Cap; NCP'),
+     r('Northwind Capital','Northwind Capital Partners L.P.','Northwind Capital Partners LP','123456789','NCP'),
+     r('Northwind Capital','Northwind Capital Partners LP','Northwind Administration Ltd','12-3456789',''),
+     r('Northwind Capital','NORTHWIND CAPITAL PARTNERS LP','','12-3456780','NCP LP'))},
+   AL:{name:'Alder Pension Trust',sys:mk(
+     r('Alder Pension Trust','Alder Pension Trust','Alder Pension Trust','GB123456789','Alder PT'),
+     r('Alder Pension Trust','Alder Pension Trust','Alder Pension Trust','GB 123 456 789','Alder PT'),
+     r('Alder Pension Trust','Alder Pension Trust','Alder Pension Trust','GB123456789',''),
+     r('Alder Pension Trust','ALDER PENSION TRUST','Alder Pension Trust','GB123456789',''))},
+   ME:{name:'Meridian Foundation',sys:mk(
+     r('Meridian Foundation','Meridian Foundation','Meridian Foundation','55-1234567','MF'),
+     r('Meridian Foundation','Meridian Foundation','Meridian Foundation','55-1234567','MF'),
+     r('Meridian Foundation','Meridian Foundation','Meridian Foundation','','' ),
+     r('Meridian Foundation','Meridian Foundation','Meridian Foundation','55-1234567','MF'))}}}}
+function nrm(att,v){v=(v||'').trim();
+ if(att==='tax')return v.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ return v.toUpperCase().replace(/[.,]/g,'').replace(/\bLIMITED\b/g,'LTD').replace(/\s+/g,' ')}
+function e360Issues(cid){
+ var E=S.e,D=E.data[cid],out=[];
+ E_ATT.slice(0,4).forEach(function(a){
+  var att=a[0],vals=E_SYS.map(function(s){return {s:s,v:(D.sys[s][att]||'').trim()}});
+  var blanks=vals.filter(function(x){return !x.v}),have=vals.filter(function(x){return x.v}),groups={};
+  have.forEach(function(x){var k=nrm(att,x.v);(groups[k]=groups[k]||[]).push(x)});
+  var keys=Object.keys(groups);
+  var opts=keys.map(function(k){return {val:groups[k][0].v,src:groups[k].map(function(x){return x.s})}});
+  var id=cid+':'+att;
+  if(!have.length)out.push({id:id,att:att,label:a[1],kind:'gap',block:true,detail:'Blank in every system.',options:[]});
+  else if(keys.length>1)out.push({id:id,att:att,label:a[1],kind:'conflict',block:true,
+   detail:keys.length+' different values: '+opts.map(function(o){return '"'+o.val+'" in '+o.src.join(', ')}).join('; ')+(blanks.length?'. Also blank in '+blanks.map(function(b){return b.s}).join(', ')+'.':'.'),options:opts});
+  else{
+   if(blanks.length)out.push({id:id,att:att,label:a[1],kind:'gap',block:true,detail:'Blank in '+blanks.map(function(b){return b.s}).join(', ')+'. Present in '+have.map(function(h){return h.s}).join(', ')+'.',options:opts});
+   var raws=[];have.forEach(function(x){if(raws.indexOf(x.v)<0)raws.push(x.v)});
+   if(raws.length>1&&!E.reg[id])out.push({id:id+':var',rid:id,att:att,label:a[1],kind:'variant',block:false,detail:raws.length+' spellings of the same value: '+raws.map(function(r){return '"'+r+'"'}).join(', ')+'.',raws:raws,options:[]});
+   if(att==='tax'&&!/^[A-Z]{0,2}\d{8,11}$/.test(keys[0]))out.push({id:id+':fmt',att:att,label:a[1],kind:'invalid',block:true,detail:'"'+have[0].v+'" is not a recognised Tax ID pattern.',options:[]})}
+  if(att==='tax'&&keys.length){
+   Object.keys(E.data).forEach(function(o){if(o===cid)return;
+    E_SYS.forEach(function(s){var t=nrm('tax',E.data[o].sys[s].tax);if(t&&keys.indexOf(t)>=0&&!out.some(function(x){return x.id===id+':dup:'+o})){
+     out.push({id:id+':dup:'+o,att:att,label:'Tax ID',kind:'duplicate',block:true,detail:'The same Tax ID is also used by '+E.data[o].name+' ('+s+'). One Tax ID should not sit under two billing entities.',options:[]})}})})}});
+ out.forEach(function(x){if(E.assigned[x.id])x.assigned=E.assigned[x.id]});
+ return out}
+function e360Aliases(cid){
+ var E=S.e,D=E.data[cid],list=[];
+ var add=function(v){v=(v||'').trim();if(v&&list.indexOf(v)<0)list.push(v)};
+ E_SYS.forEach(function(s){(D.sys[s].aliases||'').split(';').forEach(add)});
+ E_SYS.forEach(function(s){add(D.sys[s].billing)});
+ return list}
+function e360Log(who,text){S.e.log.push({t:clock(),who:who,text:text});audit(who,'[Entity 360] '+text)}
+async function e360Run(cid){
+ var E=S.e;if(E.run)return;
+ var D=E.data[cid];
+ E.run={cid:cid,steps:[],i:0};E.checked[cid]=false;
+ var recs=E_SYS.length*4;
+ var plan=[['Entity resolver','Linked '+recs+' records from '+E_SYS.length+' systems to one client and billing entity.',function(){return null}],
+  ['Gap checker',null,function(is){var g=is.filter(function(x){return x.kind==='gap'}).length;return g+' gap'+(g===1?'':'s')+' found.'}],
+  ['Conflict checker',null,function(is){var c=is.filter(function(x){return x.kind==='conflict'||x.kind==='duplicate'||x.kind==='invalid'}).length,v=is.filter(function(x){return x.kind==='variant'}).length;return c+' conflict'+(c===1?'':'s')+' and '+v+' spelling variant'+(v===1?'':'s')+' found.'}],
+  ['Invoice gate',null,function(is){var b=is.filter(function(x){return x.block}).length;return b?'Invoice held: '+b+' blocking issue'+(b===1?'':'s')+'.':'Clear to invoice.'}]];
+ for(var i=0;i<plan.length;i++){
+  E.run.i=i;E.run.steps=plan.map(function(p,j){return {who:p[0],text:j<i?E.run.steps[j].text:'',st:j<i?'done':j===i?'run':'wait'}});
+  await sleepS(2000);
+  var is=e360Issues(cid),t=plan[i][1]||plan[i][2](is);
+  E.run.steps[i].text=t;E.run.steps[i].st='done';e360Log(plan[i][0],D.name+': '+t)}
+ E.run.steps.forEach(function(x){x.st='done'});E.checked[cid]=true;E.run=null;
+ toast(D.name+': '+(e360Issues(cid).some(function(x){return x.block})?'invoice held':'clear to invoice'),e360Issues(cid).some(function(x){return x.block})?'bad':'ok');render()}
+function e360Act(a,b){
+ var E=S.e,cid=E.sel;
+ if(a==='e-sel'){E.sel=b.getAttribute('data-id');render();return}
+ if(a==='e-run'){e360Run(cid);return}
+ var is=e360Issues(cid),x=is.filter(function(i){return i.id===b.getAttribute('data-iid')})[0],D=E.data[cid];
+ if(a==='e-fix'&&x){var o=x.options[Number(b.getAttribute('data-oi'))];if(!o)return;
+  E_SYS.forEach(function(s){D.sys[s][x.att]=o.val});
+  e360Log(x.att==='tax'||x.att==='paying'?'Billing owner':'Data steward',D.name+': '+x.label+' set to "'+o.val+'" in all four systems, including RevPort. Chosen from '+o.src.join(', ')+'.');
+  toast(x.label+' aligned across systems','ok');render()}
+ else if(a==='e-alias'&&x){E.reg[x.rid]=true;e360Log('Data steward',D.name+': registered '+x.raws.length+' spellings of the '+x.label.toLowerCase()+' as aliases of one entity.');render()}
+ else if(a==='e-assign'&&x){E.assigned[x.id]=b.getAttribute('data-who');e360Log('Delivery manager',D.name+': '+x.label+' issue assigned to '+b.getAttribute('data-who')+'. Invoice stays held.');render()}
+ else if(a==='e-invoice'){E.invoiced[cid]=clock();e360Log('Billing owner',D.name+': invoice raised in RevPort with the aligned billing and paying entity.');toast('Invoice raised for '+D.name,'ok');render()}
+ else if(a==='e-reset'){S.e=e360Init();render()}}
+function e360Pill(c){var n=c.n;return c.inv?pillc('p-grn','Invoiced'):!S.e.checked[c.id]?pillc('p-mut','Not checked'):n?pillc('p-red',n+' blocking'):pillc('p-grn','Clear to invoice')}
+function viewE360(){
+ var E=S.e,cid=E.sel,D=E.data[cid],is=e360Issues(cid),chk=E.checked[cid],blk=is.filter(function(x){return x.block});
+ var list=Object.keys(E.data).map(function(id){var n=e360Issues(id).filter(function(x){return x.block}).length;
+  return '<button class="item" type="button" data-a="e-sel" data-id="'+id+'" aria-pressed="'+(id===cid)+'"><b>'+esc(E.data[id].name)+'</b><span class="m"><span>4 systems linked</span>'+e360Pill({id:id,n:n,inv:E.invoiced[id]})+'</span></button>'}).join('');
+ var bad={};is.forEach(function(x){(bad[x.att]=bad[x.att]||{})[x.kind]=1});
+ var head='<tr><th class="rl"></th>'+E_SYS.map(function(s){return '<th>'+s+(s==='RevPort'?' (target)':'')+'</th>'}).join('')+'</tr>';
+ var rows=E_ATT.map(function(a){var att=a[0];
+  var cls=!chk||att==='aliases'?'':bad[att]?(bad[att].conflict||bad[att].duplicate||bad[att].invalid?'cf':bad[att].gap?'gp':'vr'):'';
+  return '<tr><th class="rl">'+a[1]+'</th>'+E_SYS.map(function(s){var v=D.sys[s][att]||'';
+   var c=cls;if(cls==='gp'&&v)c='';if(cls==='cf'&&bad[att].gap&&!v)c='gp';
+   return '<td class="'+c+'"><input aria-label="'+a[1]+' in '+s+'" data-e="'+cid+'|'+s+'|'+att+'" value="'+esc(v)+'"'+(E.invoiced[cid]?' disabled':'')+' placeholder="blank"></td>'}).join('')+'</tr>'}).join('');
+ var run='';
+ if(E.run&&E.run.cid===cid)run=E.run.steps.map(function(s){return '<div class="stp '+s.st+'"><i></i><b>'+s.who+'</b><span class="muted" style="flex:1">'+esc(s.text||(s.st==='run'?'Working…':'Waiting'))+'</span>'+(s.st==='run'?'<b class="cdt" data-cd="'+S.cdUntil+'"></b>':'')+'</div>'}).join('');
+ var issuesH='';
+ if(chk&&!E.run){
+  issuesH=is.length?is.map(function(x){
+   var ic=x.kind==='variant'?'w':x.assigned?'y':'';
+   var acts='';
+   if(x.kind==='variant')acts='<button class="btn sm" type="button" data-a="e-alias" data-iid="'+x.id+'">Register as aliases</button>';
+   else{acts=x.options.map(function(o,oi){return '<button class="btn sm" type="button" data-a="e-fix" data-iid="'+x.id+'" data-oi="'+oi+'">Use "'+esc(o.val)+'" <span style="opacity:.7">· '+o.src.join(', ')+'</span></button>'}).join('');
+    acts+=(x.assigned?pillc('p-yel','Assigned to '+x.assigned):'<button class="btn ghost sm" type="button" data-a="e-assign" data-iid="'+x.id+'" data-who="'+(x.att==='tax'?'Tax and compliance':x.att==='paying'?'Client service':'Reference data owner')+'">Assign to '+(x.att==='tax'?'Tax and compliance':x.att==='paying'?'Client service':'Reference data owner')+'</button>')}
+   return '<div class="iss '+ic+'"><h4>'+x.label+' '+pillc(x.kind==='variant'?'p-blu':x.kind==='gap'?'p-yel':'p-red',x.kind==='variant'?'Spelling variant':x.kind==='gap'?'Gap':x.kind==='conflict'?'Conflict':x.kind==='duplicate'?'Duplicate':'Invalid')+(x.block?'':pillc('p-mut','Does not block'))+'</h4><p>'+esc(x.detail)+(x.att==='tax'&&x.options.length?' A Tax ID change is value-class: the Billing owner approves.':'')+'</p><div class="acts" style="margin:0">'+acts+'</div></div>'}).join(''):'<div class="banner grn"><b>No issues.</b> All four systems agree.</div>'}
+ var gold=E_ATT.slice(0,4).map(function(a){var vs=E_SYS.map(function(s){return (D.sys[s][a[0]]||'').trim()}).filter(Boolean),k=vs.map(function(v){return nrm(a[0],v)}).filter(function(v,i,ar){return ar.indexOf(v)===i}),
+  ok=vs.length===E_SYS.length&&k.length===1;return '<b>'+a[1]+'</b><span class="'+(ok?'':'un')+'">'+(ok?esc(vs[0]):k.length>1?'Unresolved: '+k.length+' values':'Unresolved: gap')+'</span>'}).join('')+'<b>Known aliases</b><span>'+esc(e360Aliases(cid).join('; ')||'None')+'</span>';
+ var gate;
+ if(E.invoiced[cid])gate='<div class="banner grn"><b>Invoice raised at '+E.invoiced[cid]+'.</b> Billing and paying entity were aligned across all four systems before it went out.</div>';
+ else if(!chk)gate='<div class="banner yel"><b>Not checked yet.</b> Run the 360 check. Nothing is raised until it passes.</div>';
+ else gate=blk.length?'<div class="banner red"><b>Invoice held.</b> '+blk.length+' blocking issue'+(blk.length===1?'':'s')+' to resolve first.</div>':'<div class="banner grn"><b>Clear to invoice.</b> No blocking issues.</div>';
+ var log=E.log.slice().reverse().map(function(e){return '<div class="lg"><div class="ic">'+e.t.slice(3,5)+':'+e.t.slice(6)+'</div><div class="bd"><div class="h">'+esc(e.who)+'<span>'+e.t+'</span></div><p>'+esc(e.text)+'</p></div></div>'}).join('');
+ return '<div class="bar0"><div><h1>Billing Entity 360</h1><p>Link client, billing entity, paying entity, Tax ID and aliases across systems, RevPort included. Gaps and conflicts are flagged before an invoice is raised.</p></div><div class="tools"><button class="btn ghost sm" type="button" data-a="e-reset">Reset this scenario</button></div></div>'+
+ '<div class="split"><div class="list">'+list+'<p class="fine" style="margin:2px 4px">Synthetic records. Edit any cell and re-run the check. Try typing Alder\'s Tax ID into Meridian to see a duplicate flagged.</p></div><div>'+
+ '<div class="card"><div class="row"><h3>'+esc(D.name)+' '+e360Pill({id:cid,n:blk.length,inv:E.invoiced[cid]})+'</h3><button class="btn acc" type="button" data-a="e-run"'+(E.run||E.invoiced[cid]?' disabled':'')+'>Run 360 check</button></div>'+
+ '<div class="scroll grid e3"><table><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div><p class="fine" style="margin:8px 0 0">Red: conflict, yellow: gap, blue: spelling variant. Systems are simulated.</p></div>'+
+ (run?'<div class="card"><h3>Agents at work</h3>'+run+'</div>':'')+
+ (chk&&!E.run?'<div class="card"><h3>Findings</h3>'+issuesH+'</div>':'')+
+ '<div class="card"><h3>Golden record preview</h3><div class="gold">'+gold+'</div></div>'+
+ '<div class="card"><h3>Invoice gate</h3>'+gate+'<div class="acts"><button class="btn" type="button" data-a="e-invoice"'+(chk&&!E.run&&!blk.length&&!E.invoiced[cid]?'':' disabled')+'>Raise invoice in RevPort (simulated)</button></div></div>'+
+ (log?'<div class="card"><h3>Activity</h3>'+log+'</div>':'')+'</div></div>'}
+/* ============ App state ============ */
+var S;
+function freshFile(id){var F=clone(FILE_DEFS[id]);F.recv=clock();return F}
+function filesOf(inp){return S.order.filter(function(id){return S.files[id].F.inp===inp})}
+function init(){
+ S={view:'feeds',inp:'nav',sel:'A',files:{},order:['A','B','C','TX1','TX2','TX3','AC1','AC2','AC3','FE1','FE2','FE3','FX1','FX2','FX3','AJ1','AJ2','AJ3'],tickets:[],kedb:[],ledger:[],tpls:{},versBy:{},jobst:{},aud:[],open:null,busy:false,fast:false,runs:0,clean:0,ups:0};
+ INPUTS.forEach(function(x){var t=newTpl(x.id);S.tpls[x.id]=t;S.versBy[x.id]=[{v:1,tpl:clone(t),note:'Initial template'}];S.jobst[x.id]='ok'});
+ S.e=e360Init();
+ S.order.forEach(function(id){S.files[id]={F:freshFile(id),status:'new',res:null,tkt:null}});
+}
+function audit(who,text){S.aud.push({t:clock(),who:who,text:text})}
+function say(T,who,text,hot){
+ var ini={'Loader':'LD','Mr. Glass':'MG','Mr. QuickFix':'MQ','Ms. Troubleshoot':'MT','Pipeline':'PL','Data engineer':'DE','Billing owner':'BO','System':'SY'}[who]||'??';
+ T.ents.push({t:clock(),who:who,ini:ini,text:text,hot:!!hot});audit(who,'['+T.id+'] '+text)}
+var sleepS=function(ms){var d=S.fast?ms*0.3:ms;S.cdUntil=Date.now()+d;render();return sleep(d)};
+function toast(msg,kind){
+ var box=document.getElementById('toast');if(!box)return;
+ var d=document.createElement('div');d.textContent=msg;if(kind==='bad')d.className='bad';box.appendChild(d);
+ setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},3800)}
+function el(ms){var s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+function uniq(a){return a.filter(function(x,i){return a.indexOf(x)===i})}
+function phrase(types){
+ var m={'accept-date-format':'date format changed','ignore-unmapped':'extra column in the file','map-scaled':'amounts arrive in different units','invert-rate':'rates quoted the other way round','return-to-owner':'required values missing','map-renamed':'column renamed','map-code':'codes spelled differently','add-code':'new code value'};
+ return types.map(function(t){return m[t]||'template mismatch'}).join(' and ')}
+
+/* ============ Feeds and loader ============ */
+function runFeed(fid){
+ var f=S.files[fid];
+ if(!f||S.busy)return;
+ var F=clone(f.F),inp=F.inp,t=S.tpls[inp];S.runs++;
+ var r=mapFile(F,t);f.res=r;
+ audit('Loader',F.name+' checked against '+t.name+' v'+t.version+': '+(r.ok?'accepted':'rejected with '+r.issues.length+' problem(s)'));
+ if(r.ok){f.status='loaded';f.tkt=null;S.clean++;S.jobst[inp]='ok';toast('Loader job succeeded: '+r.rows.length+' rows loaded','ok');render();return}
+ S.jobst[inp]='fail';
+ var T=newTicket(fid,F,r);f.status='rejected';f.tkt=T.id;S.tickets.push(T);S.open=T.id;S.view='incidents';
+ toast('Incident '+T.id+' opened','bad');render();runAgents(T)}
+function newTicket(fid,F,r){
+ return {id:'TKT-'+('00'+(S.tickets.length+1)).slice(-3),fid:fid,inp:F.inp,F:F,cust:F.custodian,res:r,opened:Date.now(),closed:null,status:'IN PROGRESS',
+  cards:{g:['run',40,'Running',0],q:['pending',0,'Pending',0],t:['pending',0,'Pending',0],l:['pending',0,'Pending',0]},
+  ents:[],match:null,p:null,pol:null,paged:false,appr:null,form:{rc:'',steps:'',tick:false},mode:null}}
+async function runAgents(T){
+ S.busy=true;
+ var F=T.F,res=T.res,inp=T.inp,X=INP(inp),t=S.tpls[inp];
+ say(T,'Loader',(inp==='adj'?'Upload check':'Job '+X.loader)+' on '+F.name+' ('+F.rows.length+' rows, '+F.cols.length+' columns) against '+t.name+' v'+t.version+'. Rejected with '+res.issues.length+' problem'+(res.issues.length>1?'s':'')+'. No XML produced.');
+ render();await sleepS(2000);
+ var p=propose(F,t);T.p=p;
+ var types=p.changes.map(function(c){return c.type});
+ var owner=types.indexOf('return-to-owner')>=0;
+ var m=(types.indexOf('manual')>=0||owner)?null:kbFor(types,inp);T.match=m;
+ say(T,'Mr. Glass','Triage: '+(owner?'the data itself is incomplete':'template mismatch')+' on the '+X.name.toLowerCase()+' feed. KEDB search: '+(m?'match '+m.id+' ('+m.title+'). Pattern known.':'no match for this pattern. Decision: continue to L1.5.'));
+ T.cards.g=['done',100,m?'KEDB match':'Complete',1];T.cards.q=['run',40,'Running',0];render();await sleepS(2000);
+ var pol=policy(p,inp);T.pol=pol;
+ var dryTxt=p.dry.rows.length+' of '+F.rows.length+' rows pass; XML total '+fmt(p.dry.sum)+(F.footer==null?' (no footer supplied)':' against '+(t.ctl.count?'trailer count ':'footer ')+fmt(F.footer));
+ if(owner){
+  var ci=p.changes[0].cols;
+  say(T,'Mr. QuickFix','No template change can fix this. The file has missing or unusable values in '+ci.join(', ')+', and inventing them is outside the autonomy boundary. Decision: continue to L2.');
+  T.cards.q=['block',100,'Not a template issue',1];T.cards.t=['run',40,'Running',0];render();await sleepS(2000);
+  var iss0=res.issues.map(function(i){return describe(i,F)});
+  say(T,'Ms. Troubleshoot','L2 root cause: '+iss0.join(' ')+' The pipeline is working as designed. The owner ('+X.owner+') must complete the file and upload it again.');
+  T.cards.t=['done',100,'Complete',2];render();await sleepS(2000);
+  T.closed=Date.now();T.status='RETURNED';T.mode='Owner';
+  T.cards.l=['done',100,'Returned to owner',1];
+  S.files[T.fid].status='returned';S.jobst[inp]='returned';
+  S.ledger.push({id:'L-'+('00'+(S.ledger.length+1)).slice(-3),ts:clock(),type:'return-to-owner',text:chText(p.changes[0]),cls:'owner',mode:'Owner',by:'No approval needed, no template change',valid:'Problem values flagged in '+ci.join(', '),ver:t.version,tkt:T.id,kb:null,inp:inp});
+  say(T,'Pipeline','Returned to '+X.owner+' with the row numbers. No engineer paged. Fix the blank cells in the grid and run the file again.',true);
+  S.busy=false;toast(T.id+' returned to the file owner','bad');render();return}
+ if(pol.auto){
+  say(T,'Mr. QuickFix','Runbook '+m.id+' applies. Policy checks pass: dry run '+dryTxt+', format-class change only, human-approved runbook on file. Applying inside the autonomy boundary.');
+  T.cards.q=['done',100,'Playbook applied',2];T.cards.t=['run',40,'Running',0];render();await sleepS(2000);
+  say(T,'Ms. Troubleshoot','Change validated in staging. Template '+t.name+' v'+(t.version+1)+' saved. Loader re-run.');
+  T.cards.t=['done',100,'Complete',1];render();await sleepS(2000);
+  commitT(T,'Auto',[]);S.busy=false;render();return}
+ var why=pol.conds.filter(function(c){return !c.ok}).map(function(c){return c.short});
+ var valueCls=p.changes.some(function(c){return c.cls==='value'});
+ say(T,'Mr. QuickFix','Not safe to change the template on my own because '+why.join(' and ')+'. Decision: continue to L2.');
+ T.cards.q=[valueCls?'block':'warn',100,valueCls?'Blocked by policy':'No playbook found',1];T.cards.t=['run',40,'Running',0];render();await sleepS(2000);
+ var iss=res.issues.map(function(i){return describe(i,F)});
+ say(T,'Ms. Troubleshoot','L2 root cause: '+iss.join(' ')+' Dry run in staging with the proposed change: '+dryTxt+(p.dry.reconciles?', reconciles':', does not reconcile')+'.'+((valueCls&&p.dry.reconciles&&p.dry.rows.length)?' This holds only if the assumption behind the change is right.':''));
+ T.cards.t=['done',100,'Complete',2];render();await sleepS(2000);
+ T.form.rc='Symptom: loader rejects the '+X.name.toLowerCase()+' file\nRoot cause: '+iss.join(' ');
+ T.form.steps=['Compare the file header and values with template '+t.name+' v'+t.version].concat(p.changes.map(chText),['Dry run in staging and check the control total against '+t.ctl.label,'Re-run '+(inp==='adj'?'the upload':X.loader)+' and confirm the rows loaded']).map(function(s,i){return (i+1)+'. '+s}).join('\n');
+ var needs=valueCls?['Data engineer','Billing owner']:['Data engineer'];
+ T.appr={needs:needs,got:{}};T.paged=true;T.status='ESCALATED';
+ T.cards.l=['esc',100,'Escalated',1];
+ say(T,'Pipeline','Escalated to L3 with the full diagnosis attached. Data engineer paged. '+needs.join(' and ')+' must approve.',true);
+ S.busy=false;toast(T.id+' needs a data engineer','bad');render()}
+function commitT(T,mode,by){
+ var p=T.p,F=T.F,inp=T.inp,cur=S.tpls[inp];
+ var t=applyChanges(clone(cur),p.changes);t.version=cur.version+1;S.tpls[inp]=t;
+ S.versBy[inp].push({v:t.version,tpl:clone(t),note:p.changes.map(chText).join('; ')});
+ var kb=null;
+ if(mode==='Human'&&T.form.tick){
+  var tp=uniq(p.changes.map(function(c){return c.type}));
+  kb={id:'KB-'+('000'+(S.kedb.length+1)).slice(-4),inp:inp,title:INP(inp).name+': '+phrase(tp),
+   symptom:T.form.rc.split('\n')[0].replace(/^Symptom:\s*/,''),cause:(T.form.rc.split('\n').slice(1).join(' ')||'').replace(/^Root cause:\s*/,''),steps:T.form.steps,
+   valid:'Dry run '+p.dry.rows.length+' of '+F.rows.length+' rows'+(F.footer==null?'':' · totals match '+t.ctl.label),owner:INP(inp).owner+' · L3 on-call',types:tp,from:T.id,uses:0,created:clock()};
+  S.kedb.push(kb);say(T,'System','Published runbook '+kb.id+' to the KEDB for '+INP(inp).name+'.')}
+ if(mode==='Auto'&&T.match){T.match.uses++;kb=T.match}
+ p.changes.forEach(function(c){S.ledger.push({id:'L-'+('00'+(S.ledger.length+1)).slice(-3),ts:clock(),type:c.type,text:chText(c),cls:c.cls,mode:mode,by:mode==='Auto'?'Auto, within policy':by.join(' and '),valid:p.dry.rows.length+' of '+F.rows.length+' rows pass',ver:t.version,tkt:T.id,kb:kb?kb.id:null,inp:inp})});
+ var r=mapFile(F,S.tpls[inp]);T.after=r;
+ var f=S.files[T.fid];if(f){f.res=r;f.status=r.ok?'loaded':'rejected'}
+ T.closed=Date.now();T.mode=mode;T.status=r.ok?'RESOLVED':'ESCALATED';
+ T.cards.l=r.ok?['done',100,mode==='Auto'?'Incident closed':'Resolved by engineer',mode==='Auto'?1:2]:T.cards.l;
+ if(r.ok)S.jobst[inp]='ok';
+ say(T,mode==='Auto'?'Mr. QuickFix':'System','Applied as template '+t.name+' v'+t.version+'. Loader re-run: '+(r.ok?r.rows.length+' rows converted to XML and loaded.'+(mode==='Auto'?' 0 humans paged.':' The fee run can go ahead.'):'still rejected.'));
+ if(r.ok)toast(mode==='Auto'?'Resolved automatically in '+el(T.closed-T.opened):'Loader job succeeded: '+r.rows.length+' rows loaded','ok')}
+function approve(tid,role){
+ var T=ticketOf(tid);
+ if(!T||!T.appr||T.closed||T.appr.got[role])return;
+ if(!T.form.steps.trim()){toast('Add resolution steps before approving','bad');return}
+ T.appr.got[role]=true;say(T,role,'Approved the proposed template change.');
+ if(T.appr.needs.every(function(r){return T.appr.got[r]}))commitT(T,'Human',T.appr.needs);
+ render()}
+function rejectT(tid){
+ var T=ticketOf(tid);
+ if(!T||T.closed||!T.appr)return;
+ T.closed=Date.now();T.status='HELD';
+ say(T,'Data engineer','Rejected the proposed change.');say(T,'System','Feed held. The fee run keeps using the previous '+INP(T.inp).name.toLowerCase()+' until the file is fixed or resent.');
+ var f=S.files[T.fid];if(f)f.status='held';S.jobst[T.inp]='hold';render()}
+function rollback(inp,v){
+ var cur=S.tpls[inp],snap=S.versBy[inp].filter(function(x){return x.v===v})[0];
+ if(!snap||v===cur.version)return;
+ var t=clone(snap.tpl);t.version=cur.version+1;S.tpls[inp]=t;
+ S.versBy[inp].push({v:t.version,tpl:clone(t),note:'Rolled back to v'+v});
+ S.ledger.push({id:'L-'+('00'+(S.ledger.length+1)).slice(-3),ts:clock(),type:'rollback',text:'Rolled back to template v'+v+', saved as v'+t.version,cls:'format',mode:'Human',by:'Data engineer',valid:'Earlier version restored exactly',ver:t.version,tkt:'None',kb:null,inp:inp});
+ audit('Data engineer','Rolled back '+t.name+' to v'+v+' and saved it as v'+t.version+'.');
+ toast('Template rolled back to v'+v,'ok');render()}
+
+/* ============ Views ============ */
+var ICON={
+ g:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ q:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+ t:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>',
+ l:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+ r:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>'};
+var NAVS=[['e360','Billing Entity 360','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/></svg>'],['feeds','Feeds','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v12H4zM8 20h8M12 16v4"/></svg>'],
+ ['incidents','Incidents','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/></svg>'],
+ ['kb','Knowledge base','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11"/></svg>'],
+ ['tpl','Templates and ledger','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>'],
+ ['inputs','RevPort inputs','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>']];
+function pillc(c,t){return '<span class="pill '+c+'">'+esc(t)+'</span>'}
+function ticketOf(id){return S.tickets.filter(function(x){return x.id===id})[0]}
+function kpisHTML(){
+ var inc=S.tickets.length,auto=S.tickets.filter(function(t){return t.mode==='Auto'}).length,paged=S.tickets.filter(function(t){return t.paged}).length,wait=S.tickets.filter(function(t){return !t.closed&&t.status==='ESCALATED'}).length;
+ var done=S.tickets.filter(function(t){return t.closed&&t.status==='RESOLVED'}),avg=done.length?done.reduce(function(a,t){return a+(t.closed-t.opened)},0)/done.length:0;
+ var k=function(l,v,c){return '<div class="kpi '+(c||'')+'"><small>'+l+'</small><b>'+v+'</b></div>'};
+ return '<div class="kpis">'+k('Feeds run',S.runs)+k('Loaded first time',S.clean)+k('Incidents',inc)+k('Resolved with no one paged',auto,'t')+k('Times a person was paged',paged,'c')+k('Waiting on a person',wait)+k('Average time to resolve',done.length?el(avg):'None yet')+'</div>'}
+function statusPill(f){
+ if(f.status==='loaded')return pillc('p-grn','Loaded');
+ if(f.status==='rejected')return pillc('p-red','Rejected · '+f.tkt);
+ if(f.status==='held')return pillc('p-yel','Held');
+ if(f.status==='returned')return pillc('p-mut','Returned to owner');
+ return pillc('p-blu','New')}
+function tplChips(t){return '<div class="chips">'+t.cols.map(function(c){return '<span class="chip">'+esc(c.src)+' · '+(c.type==='date'?c.formats.join(' or '):c.type==='code'?'one of '+c.codes.join(', '):c.type)+(c.alias&&c.alias.length?' · also '+c.alias.map(function(a){return a.scale===1?a.src:a.src+' ×'+a.scale}).join(', '):'')+(c.invert?' · read as 1 ÷ rate':'')+'</span>'}).join('')+'<span class="chip">Other columns · '+(t.ignoreUnmapped?'ignored':'rejected')+'</span></div>'}
+function xmlOf(o,inp){var n=INP(inp).row;return '<'+n+'>\n'+Object.keys(o).map(function(k){return '  <'+k+'>'+esc(o[k])+'</'+k+'>'}).join('\n')+'\n</'+n+'>'}
+function chainHTML(cur){
+ var t=S.tpls[cur.id];
+ return [['Source',cur.source],['Template',t.name+' v'+t.version],['Fixed-format XML',cur.xml+' (illustrative)'],['Loader job',cur.loaderText],['Staging table',cur.staging],['Fee calculation','Validate, reconcile, approve, invoice']].map(function(n,i){return (i?'<span class="arr" aria-hidden="true">→</span>':'')+'<div class="node"><div class="e">'+n[0]+'</div><b>'+esc(n[1])+'</b></div>'}).join('')}
+function inpSelect(){
+ var cur=INP(S.inp);
+ return '<div class="card selc"><div class="row" style="align-items:flex-end;gap:16px"><div style="flex:0 1 380px;min-width:240px"><label for="inpsel">Input type</label><select id="inpsel" aria-label="Input type">'+INPUTS.map(function(x){return '<option value="'+x.id+'"'+(x.id===S.inp?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select></div>'+
+ '<p class="muted" style="margin:0;flex:1 1 280px">'+esc(cur.drives)+' Arrives as: '+esc(cur.source.toLowerCase())+'. Owner: '+esc(cur.owner)+'. Pick a different input type to see its example files.</p></div>'+
+ '<div class="chain" style="margin-top:12px">'+chainHTML(cur)+'</div></div>'}
+function viewFeeds(){
+ var inp=S.inp,X=INP(inp),t=S.tpls[inp],ids=filesOf(inp);
+ if(ids.indexOf(S.sel)<0)S.sel=ids[0];
+ var f=S.files[S.sel],F=f.F,bad={};
+ if(f.res&&f.status==='rejected')f.res.issues.forEach(function(i){if(i.col)bad[i.col]=1});
+ if(f.res&&f.status==='returned')f.res.issues.forEach(function(i){if(i.col)bad[i.col]=1});
+ var list=ids.map(function(id){var x=S.files[id];return '<button class="item" type="button" data-a="sel" data-id="'+id+'" aria-pressed="'+(id===S.sel)+'"><b>'+esc(x.F.name)+'</b><span class="m"><span>'+esc(x.F.custodian)+' · received '+x.F.recv+'</span>'+statusPill(x)+'</span></button>'}).join('');
+ var th=F.cols.map(function(c,i){return '<th class="'+(bad[c]?'hit':'')+'"><input aria-label="Column '+(i+1)+' header" data-h="'+i+'" value="'+esc(c)+'"></th>'}).join('');
+ var tr=F.rows.map(function(r,ri){return '<tr>'+r.map(function(v,ci){return '<td class="'+(bad[F.cols[ci]]?'hit':'')+'"><input aria-label="Row '+(ri+1)+', '+esc(F.cols[ci])+'" data-r="'+ri+'" data-c="'+ci+'" value="'+esc(v)+'"></td>'}).join('')+'</tr>'}).join('');
+ var out='';
+ if(f.status==='loaded'&&f.res&&f.res.ok){
+  var stg=t.cols.map(function(c){return c.stg});
+  out='<div class="banner grn"><b>Loaded.</b> '+f.res.rows.length+' rows converted to XML and staged in '+X.staging+(F.footer==null?'':'. Control total reconciles with '+t.ctl.label)+'.</div>'+
+  '<div class="row" style="align-items:flex-start;margin-top:12px;gap:16px"><div style="flex:1 1 300px;min-width:0"><h4>XML sent to RevPort (row 1, illustrative element names)</h4><pre>'+esc(xmlOf(f.res.rows[0],inp))+'</pre></div>'+
+  '<div style="flex:2 1 380px;min-width:0"><h4>Staging table preview</h4><div class="scroll"><table><thead><tr>'+stg.map(function(s){return '<th>'+s+'</th>'}).join('')+'</tr></thead><tbody>'+f.res.rows.map(function(o){return '<tr>'+t.cols.map(function(c){return '<td class="mono">'+esc(o[c.xml])+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div></div></div>'}
+ else if(f.status==='rejected')out='<div class="banner red"><b>Loader rejected this file.</b> Incident '+f.tkt+' is open. <button class="btn sm ghost" type="button" data-a="openT" data-id="'+f.tkt+'">Open incident</button></div>';
+ else if(f.status==='held')out='<div class="banner yel"><b>Feed held.</b> The fee run keeps the previous data. <button class="btn sm ghost" type="button" data-a="openT" data-id="'+f.tkt+'">Open incident</button></div>';
+ else if(f.status==='returned')out='<div class="banner yel"><b>Returned to the file owner.</b> No template change fixes this. Complete the highlighted cells and run the file again. <button class="btn sm ghost" type="button" data-a="openT" data-id="'+f.tkt+'">Open incident</button></div>';
+ return '<div class="bar0"><div><h1>Feeds</h1><p>Choose an input type, pick one of its example files, edit any cell or header, then run the loader job the way RevPort does it.</p></div></div>'+kpisHTML()+inpSelect()+
+ '<div class="split"><div class="list"><div class="fine" style="margin:0 4px">Example files for '+esc(X.name)+'</div>'+list+'<label class="upl"><input type="file" id="up" accept=".csv,.txt">Upload your own CSV</label><p class="fine" style="margin:2px 4px">Uploaded files use the '+esc(t.name)+' template. Leave the control total blank to skip the reconciliation check.</p></div>'+
+ '<div><div class="card"><div class="row"><h3>'+esc(F.name)+' '+statusPill(f)+'</h3><div class="acts" style="margin:0"><button class="btn ghost sm" type="button" data-a="resetFile">Reset file</button><button class="btn acc" type="button" data-a="run"'+(S.busy?' disabled':'')+'>'+esc(X.runLabel)+'</button></div></div>'+
+ (F.hint?'<p class="hint"><b>What to look for.</b> '+esc(F.hint)+'</p>':'')+
+ '<div class="scroll grid"><table><thead><tr>'+th+'</tr></thead><tbody>'+tr+'</tbody></table></div>'+
+ '<div class="foot"><span>'+esc(t.ctl.foot)+'</span><input aria-label="Control total" data-foot value="'+(F.footer==null?'':esc(F.footer))+'" inputmode="decimal" placeholder="none"></div>'+out+'</div>'+
+ '<div class="card"><h3>Template '+t.name+' v'+t.version+' expects</h3>'+tplChips(t)+'</div></div></div>'}
+
+function agentCard(T,id){
+ var C={g:['Mr. Glass','L1 · Triage','KEDB match & runbook execution'],q:['Mr. QuickFix','L1.5 · Auto-fix','Safe remediation playbooks'],t:['Ms. Troubleshoot','L2 · Root cause','Deep analysis & diagnostics'],l:['L3 On-Call','L3 · Human escalation','ITIL protocol activated']}[id],s=T.cards[id];
+ var name=C[0],lvl=C[1],desc=C[2],ic=ICON[id];
+ if(id==='l'&&T.mode==='Auto'){name='Resolved';lvl='Incident closed';desc='All agent tiers complete';ic=ICON.r}
+ if(id==='l'&&T.mode==='Owner'){name='Owner follow-up';lvl='Returned to file owner';desc='Not a pipeline fault, no engineer paged';ic=ICON.r}
+ return '<div class="ag '+s[0]+'"><div class="agt">'+ic+'<div><b>'+name+'</b><small>'+lvl+'</small></div><span class="pc">'+s[1]+'%</span></div><div class="ds">'+desc+'</div><div class="pb"><i style="width:'+s[1]+'%"></i></div><div class="agf"><span>'+s[2]+'</span><span>'+s[3]+' event'+(s[3]===1?'':'s')+'</span></div></div>'}
+function insightsHTML(T){
+ var st=T.cards,done=['g','q','t','l'].filter(function(x){return st[x][1]===100}).length,esc2=st.l[0]==='esc',fin=T.status==='RESOLVED';
+ var tag=T.status==='RETURNED'?'Returned':fin?'Finished':T.status==='HELD'?'Held':esc2?'Escalated':'Running',col=fin?'#2DB37E':esc2?'#E56D1B':'#3B82E0';
+ var rows=[['g','Mr. Glass'],['q','Mr. QuickFix'],['t','Ms. Troubleshoot'],['l',T.mode==='Auto'?'Resolved':T.mode==='Owner'?'Owner follow-up':'L3 On-Call']].map(function(r){var s=st[r[0]],cls=s[1]===100?(r[0]==='l'&&esc2?'o':'g'):'';return '<div class="ln '+cls+'"><i></i>'+r[1]+'<b>'+s[1]+'%</b></div>'}).join('');
+ return '<div class="ins"><h4>Pipeline insights '+pillc('p-mut',tag)+'</h4><div class="pbar"><i style="width:'+(done/4*100)+'%;background:'+col+'"></i></div><div class="ln" style="padding:0"><span class="muted">Total pipeline stages</span><b style="color:#0B2441">'+done+' / 4</b></div>'+rows+'<p class="fine" style="margin:10px 0 0">SLA target: 60 min</p></div>'}
+function l3HTML(T){
+ var p=T.p,closed=!!T.closed,f=T.form,a=T.appr;
+ var roleBtn=a.needs.map(function(r){return a.got[r]?pillc('p-grn','Approved: '+r):'<button class="btn pu" type="button" data-a="approve" data-id="'+T.id+'" data-role="'+esc(r)+'"'+(closed?' disabled':'')+'>Approve as '+esc(r)+'</button>'}).join('');
+ var val=p.changes.some(function(c){return c.cls==='value'});
+ return '<div class="card l3"><h3><span class="sos">SOS</span> L3 escalation '+(closed?pillc('p-mut',T.status==='HELD'?'Held':'Closed'):pillc('p-pur','Waiting for you'))+'</h3>'+
+ '<div><b>Proposed template change</b><ul style="margin:4px 0 0;padding-left:18px;font-size:14px">'+p.changes.map(function(c){return '<li>'+esc(chText(c))+' '+pillc(c.cls==='format'?'p-blu':'p-yel',c.cls==='format'?'Format':'Value')+'</li>'}).join('')+'</ul>'+
+ '<p class="fine" style="margin:6px 0 0">Dry run: '+p.dry.rows.length+' of '+T.F.rows.length+' rows pass'+(p.dry.rows.length?'; XML total '+fmt(p.dry.sum)+(T.F.footer==null?'':' against footer '+fmt(T.F.footer)):'')+'.'+(val?' This changes how an amount is read, so two roles must approve.':'')+'</p></div>'+
+ '<div class="fm"><label for="f-rc">Document L3 resolution: root cause analysis</label><textarea id="f-rc" data-f="rc"'+(closed?' disabled':'')+'>'+esc(f.rc)+'</textarea>'+
+ '<label for="f-st">Resolution steps *</label><textarea id="f-st" data-f="steps"'+(closed?' disabled':'')+'>'+esc(f.steps)+'</textarea>'+
+ '<label class="cb'+(f.tick?' hl':'')+'"><input type="checkbox" data-a="tick" data-id="'+T.id+'"'+(f.tick?' checked':'')+(closed?' disabled':'')+'> Add to KEDB for future incident prevention (recommended)</label></div>'+
+ '<div class="acts">'+roleBtn+(closed?'':'<button class="btn dng" type="button" data-a="reject" data-id="'+T.id+'">Reject and hold the feed</button>')+'</div></div>'}
+function jobsHTML(T){
+ var lab={ok:'Succeeded',fail:'Failed',hold:'Held',returned:'Returned to owner'};
+ var row=function(x){var n=S.jobst[x.id],cls=n==='returned'?'hold':n;return '<tr'+(T&&T.inp===x.id?' style="background:#F2F7FD"':'')+'><td><b>'+x.loader+'</b></td><td>'+x.sched+'</td><td><span class="dot '+cls+'"><i></i>'+lab[n]+'</span></td></tr>'};
+ return '<div class="card jb"><h3>RevPort loader jobs</h3><table><thead><tr><th>Job</th><th>Schedule</th><th>Last run</th></tr></thead><tbody>'+INPUTS.map(row).join('')+'</tbody></table></div>'}
+function ticketHTML(T){
+ var F=T.F,X=INP(T.inp),t=S.tpls[T.inp],run=!T.closed&&T.status==='IN PROGRESS';
+ var who=T.cards.g[0]==='run'?'Mr. Glass (L1)':T.cards.q[0]==='run'?'Mr. QuickFix (L1.5)':T.cards.t[0]==='run'?'Ms. Troubleshoot (L2)':'';
+ var kedb='<div class="kd">Waiting for agent pipeline to run…</div>';
+ if(T.p&&T.cards.g[1]===100)kedb=T.match?'<div class="kd g">'+T.match.id+' · '+esc(T.match.title)+' · pattern known</div>':'<div class="kd y">No match for this pattern</div>';
+ var obs=T.status==='RESOLVED'?(T.mode==='Auto'?'Resolved without paging a person. Every step is in the audit trail.':'Resolved. Every step is in the audit trail.'):T.status==='RETURNED'?'Returned to the file owner. Nothing in the template was changed and nobody was paged.':T.status==='HELD'?'Feed held until the file is fixed or resent.':T.status==='ESCALATED'?'Escalated: the full diagnosis is attached for the data engineer.':'Pipeline is actively processing this ticket.';
+ var kind=T.res.issues.some(function(i){return i.kind==='missing'})?'MissingColumn':T.res.issues.some(function(i){return i.kind==='blank'})?'RequiredValueMissing':T.res.issues.some(function(i){return i.kind==='control'})?'ControlTotalMismatch':'TemplateMismatch';
+ var err='Rejected: '+F.name+'\n'+T.res.issues.map(function(i){return '- '+describe(i,F)}).join('\n');
+ var sp=T.status==='RESOLVED'?'p-grn':T.status==='RETURNED'?'p-mut':T.status==='HELD'?'p-yel':T.status==='ESCALATED'?'p-yel':'p-blu';
+ var oc=function(ini,n,s,pg){return '<div class="oc"><span class="av">'+ini+'</span><div><b>'+n+'</b><small>'+s+'</small></div>'+(pg?'<span class="st">'+pillc(T.paged?'p-pur':'p-mut',T.paged?'Paged':'Standby')+'</span>':'')+'</div>'};
+ return '<div class="row" style="margin-bottom:12px"><div><h1 style="margin:0;font-size:20px">'+esc(X.name)+' feed rejected by the loader · '+esc(T.cust)+'</h1><div class="fine">'+T.id+' · PROD · opened '+new Date(T.opened).toTimeString().slice(0,8)+' · <span data-el="'+T.opened+'" data-end="'+(T.closed||'')+'">'+el((T.closed||Date.now())-T.opened)+'</span> elapsed</div></div>'+pillc(sp,T.status)+'</div>'+
+ '<div class="tk"><div>'+
+ '<div class="card"><div class="row"><h3>Job failure details '+pillc('p-red','PROD')+'</h3></div><div class="flds"><div><small>JOB NAME</small><b>'+X.loader.toLowerCase()+'_'+T.fid.toLowerCase()+'</b></div><div><small>FAILED STEP</small><b>'+(kind==='ControlTotalMismatch'?'Control total check':'Template validation')+'</b></div><div><small>RETRIES</small><b>0</b></div><div><small>FILE</small><b>'+esc(F.name)+'</b></div></div><div class="chips"><span class="chip">'+kind+'</span><span class="chip">Template '+t.name+'</span><span class="chip">Input: '+esc(X.name)+'</span></div><div class="errb">'+esc(err)+'</div></div>'+
+ '<div class="card"><h3>Agent resolution timeline '+(run?pillc('p-grn','LIVE'):'')+'</h3>'+(run&&who?'<div class="proc"><span class="spin"></span><b>'+who+'</b> is analyzing this ticket…<b class="cdt" data-cd="'+S.cdUntil+'"></b><span class="pl">PROCESSING</span></div>':'')+
+ '<div class="fl"><div>'+agentCard(T,'g')+'<div class="cn"><span>'+T.cards.g[3]+'</span></div>'+agentCard(T,'q')+'<div class="cn"><span>'+T.cards.q[3]+'</span></div>'+agentCard(T,'t')+'<div class="cn"><span>'+T.cards.t[3]+'</span></div>'+agentCard(T,'l')+'</div>'+insightsHTML(T)+'</div></div>'+
+ '<div class="card"><h3>Event log</h3>'+T.ents.slice().reverse().map(function(e){return '<div class="lg'+(e.hot?' hot':'')+'"><div class="ic">'+e.ini+'</div><div class="bd"><div class="h">'+esc(e.who)+'<span>'+e.t+'</span></div><p>'+esc(e.text)+'</p></div></div>'}).join('')+'</div></div>'+
+ '<div>'+(T.paged&&!T.closed?l3HTML(T):'')+'<div class="card"><h3>KEDB match</h3>'+kedb+'</div><div class="card" style="background:#FFFBEA"><h3>Pipeline observation '+pillc('p-yel','DIAGNOSTIC')+'</h3><div class="kd" style="font-style:normal;color:#1E6B49">'+obs+'</div></div>'+
+ '<div class="card"><h3>On-call L3</h3>'+oc('D','Data engineer','L3 on-call',true)+oc('M','Delivery manager','Escalation',true)+'</div>'+
+ (T.paged&&T.closed?l3HTML(T):'')+(T.pol?'<div class="card"><h3>Autonomy boundary</h3><ul class="chk">'+T.pol.conds.map(function(c){return '<li><span class="'+(c.ok?'yes':'no')+'">'+(c.ok?'✓ Pass':'✗ Fail')+'</span><span>'+esc(c.t)+(c.note?' <span class="muted">'+esc(c.note)+'</span>':'')+'</span></li>'}).join('')+'</ul></div>':'')+jobsHTML(T)+'</div></div>'}
+function viewTpl(){
+ var inp=S.inp,t=S.tpls[inp];
+ var vers=S.versBy[inp].slice().reverse().map(function(v){return '<div class="ver"><b>v'+v.v+'</b><span style="flex:1 1 200px">'+esc(v.note)+'</span>'+(v.v===t.version?pillc('p-grn','Current'):'<button class="btn ghost sm" type="button" data-a="rollback" data-v="'+v.v+'">Roll back to v'+v.v+'</button>')+'</div>'}).join('');
+ var rows=S.ledger.map(function(e){return '<tr><td class="mono">'+e.id+'</td><td class="mono">'+e.ts+'</td><td>'+esc(INP(e.inp).name)+'</td><td>'+esc(e.text)+(e.kb?' <span class="muted">('+e.kb+')</span>':'')+'</td><td>'+pillc(e.type==='rollback'?'p-mut':e.cls==='owner'?'p-mut':e.cls==='format'?'p-blu':'p-yel',e.type==='rollback'?'Rollback':e.cls==='owner'?'Owner':e.cls==='format'?'Format':'Value')+'</td><td>'+esc(e.by)+'</td><td>'+esc(e.valid)+'</td><td>v'+e.ver+'</td></tr>'}).join('');
+ var aud=S.aud.slice().reverse().map(function(a){return '<div class="lg"><div class="ic">'+a.t.slice(0,5)+'</div><div class="bd"><div class="h">'+esc(a.who)+'<span>'+a.t+'</span></div><p>'+esc(a.text)+'</p></div></div>'}).join('');
+ return '<div class="bar0"><div><h1>Templates and ledger</h1><p>Every change to a feed template is versioned and kept, one template per input type. Entries are never edited or deleted. A rollback is a new entry.</p></div></div>'+inpSelect()+
+ '<div class="card"><h3>Template '+t.name+' v'+t.version+' · current</h3><div class="scroll"><table><thead><tr><th>Source field</th><th>XML element</th><th>Staging column</th><th>Type</th><th>Rejected when</th></tr></thead><tbody>'+tplFields(t).map(function(r){return '<tr><td class="mono">'+esc(r[0])+'</td><td class="mono">'+esc(r[1])+'</td><td class="mono">'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+ '<div class="card"><h3>Versions of '+t.name+'</h3>'+vers+'</div>'+
+ '<div class="card"><h3>Change ledger (all inputs)</h3>'+(rows?'<div class="scroll"><table><thead><tr><th>ID</th><th>When</th><th>Input</th><th>Change</th><th>Class</th><th>Approved by</th><th>Validation</th><th>Template</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted" style="margin:0">No changes yet. They appear here as they are approved or applied.</p>')+'</div>'+
+ '<div class="card"><h3>Audit trail ('+S.aud.length+' events)</h3>'+(aud||'<p class="muted" style="margin:0">Nothing yet.</p>')+'</div>'}
+function viewInputs(){
+ var cur=INP(S.inp),t=S.tpls[cur.id];
+ var list=INPUTS.map(function(x){return '<button class="item" type="button" data-a="inp" data-id="'+x.id+'" aria-pressed="'+(x.id===S.inp)+'"><b>'+esc(x.name)+'</b><span class="m"><span>'+esc(x.short)+'</span></span></button>'}).join('');
+ var breaks=cur.breaks.map(function(b){var c=CLASSPILL[b[1]];return '<li class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(b[0])+'</span>'+pillc(c[0],c[1])+'</li>'}).join('');
+ var ex=filesOf(cur.id).map(function(id){return '<li style="padding:4px 0"><b>'+esc(S.files[id].F.name)+'</b> <span class="muted">· '+esc(S.files[id].F.hint||'')+'</span></li>'}).join('');
+ return '<div class="bar0"><div><h1>RevPort inputs</h1><p>What RevPort needs, how each input arrives and what makes it fail. Names are illustrative and vary by set-up.</p></div></div>'+
+ '<div class="split"><div class="list">'+list+'</div><div><div class="card"><div class="row"><h3>'+esc(cur.name)+'</h3><button class="btn acc sm" type="button" data-a="tryfeed">Try it in Feeds</button></div><p class="muted" style="margin:0 0 10px">'+esc(cur.drives)+' Owner: '+esc(cur.owner)+'.</p><div class="chain">'+chainHTML(cur)+'</div></div>'+
+ '<div class="card"><h3>Fields RevPort expects</h3><div class="scroll"><table><thead><tr><th>Source field</th><th>XML element</th><th>Staging column</th><th>Type</th><th>Rejected when</th></tr></thead><tbody>'+tplFields(t).map(function(r){return '<tr><td class="mono">'+esc(r[0])+'</td><td class="mono">'+esc(r[1])+'</td><td class="mono">'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+ '<div class="card"><h3>Where it typically goes wrong</h3><ul style="list-style:none;margin:0;padding:0">'+breaks+'</ul></div>'+
+ '<div class="card"><h3>Example files in the demo</h3><ul style="margin:0;padding-left:18px;font-size:14px">'+ex+'</ul></div></div></div>'}
+
+function viewIncidents(){
+ var T=ticketOf(S.open)||S.tickets[S.tickets.length-1];
+ var list=S.tickets.slice().reverse().map(function(t){var sp=t.status==='RESOLVED'?'p-grn':t.status==='IN PROGRESS'?'p-blu':'p-yel';return '<button class="item" type="button" data-a="openT" data-id="'+t.id+'" aria-pressed="'+(T&&t.id===T.id)+'"><b>'+t.id+' · '+esc(t.cust)+'</b><span class="m"><span>'+esc(t.F.name)+'</span>'+pillc(sp,t.status)+'</span></button>'}).join('');
+ if(!T)return '<div class="bar0"><div><h1>Incidents</h1><p>Rejected feeds open an incident and the agent pipeline starts on its own.</p></div></div>'+kpisHTML()+'<div class="card empty"><b>No incidents yet.</b><p>Run a feed in Feeds. If the loader rejects it, the incident opens here.</p><button class="btn" type="button" data-a="nav" data-id="feeds">Go to Feeds</button></div>';
+ return '<div class="bar0"><div><h1>Incidents</h1></div></div>'+kpisHTML()+'<div class="split"><div class="list">'+list+'</div><div>'+ticketHTML(T)+'</div></div>'}
+function viewKB(){
+ var items=S.kedb.slice().reverse().map(function(k){return '<div class="card kbc" data-t="'+esc((k.id+' '+k.title+' '+k.symptom+' '+k.cause+' '+k.steps).toLowerCase())+'"><div class="row"><h3>'+k.id+' · '+esc(k.title)+'</h3>'+pillc(k.uses?'p-grn':'p-mut','Applied automatically '+k.uses+' time'+(k.uses===1?'':'s'))+'</div>'+
+  '<div class="kbg"><b>Symptom</b><span>'+esc(k.symptom)+'</span><b>Root cause</b><span>'+esc(k.cause)+'</span><b>Fix steps</b><span style="white-space:pre-wrap">'+esc(k.steps)+'</span><b>Validation</b><span>'+esc(k.valid)+'</span><b>Owner team</b><span>'+esc(k.owner)+'</span><b>Source</b><span>'+k.from+' · '+k.created+'</span></div></div>'}).join('');
+ return '<div class="bar0"><div><h1>Knowledge base</h1><p>Runbooks the agents read. A runbook exists only when an engineer ticked “Add to KEDB” while resolving an incident.</p></div></div>'+
+ '<input class="search" id="kbq" type="search" placeholder="Search runbooks" aria-label="Search runbooks" style="margin-bottom:14px">'+
+ (items||'<div class="card empty"><b>The knowledge base is empty.</b><p>Resolve an incident and tick “Add to KEDB”. The next similar feed can then be handled without a person.</p></div>')}
+
+NAVS.splice(1,0,NAVS.shift());
+var VIEWS={e360:viewE360,feeds:viewFeeds,incidents:viewIncidents,kb:viewKB,tpl:viewTpl,inputs:viewInputs};
+function render(){
+ var m=document.getElementById('main'),sc=window.pageYOffset||0;
+ document.getElementById('nav').innerHTML=NAVS.map(function(n){var badge=n[0]==='incidents'&&S.tickets.filter(function(t){return !t.closed}).length?'<span class="bd">'+S.tickets.filter(function(t){return !t.closed}).length+'</span>':'';return '<button class="nav" type="button" data-a="nav" data-id="'+n[0]+'"'+(n[0]===S.view?' aria-current="page"':'')+'>'+n[2]+n[1]+badge+'</button>'}).join('');
+ m.innerHTML=VIEWS[S.view]();
+ document.getElementById('speed').setAttribute('aria-pressed',String(S.fast));
+ if(sc)window.scrollTo(0,sc)}
+
+/* ============ Events ============ */
+function parseCSV(text){
+ var rows=[],row=[],cur='',q=false;
+ for(var i=0;i<text.length;i++){var ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+  else if(ch==='"')q=true;
+  else if(ch===','){row.push(cur);cur=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';if(row.some(function(x){return x.trim()!==''}))rows.push(row);row=[]}
+  else cur+=ch}
+ row.push(cur);if(row.some(function(x){return x.trim()!==''}))rows.push(row);
+ return rows}
+function addUpload(name,text){
+ var rows=parseCSV(text);
+ if(rows.length<2){toast('That file has no data rows','bad');return}
+ var id='U'+(++S.ups);
+ var F={id:id,inp:S.inp,custodian:'Uploaded file',name:name,recv:clock(),footer:null,cols:rows[0].map(function(c){return c.trim()}),rows:rows.slice(1).map(function(r){return r.map(function(c){return c.trim()})})};
+ S.files[id]={F:F,status:'new',res:null,tkt:null};S.order.push(id);S.sel=id;S.view='feeds';render()}
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-a]');
+ if(!b||b.disabled)return;
+ var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
+ if(a.indexOf('e-')===0){e360Act(a,b);return}
+ if(a==='nav'){S.view=id;render()}
+ else if(a==='sel'){S.sel=id;render()}
+ else if(a==='run')runFeed(S.sel);
+ else if(a==='resetFile'){var f=S.files[S.sel];if(FILE_DEFS[S.sel])f.F=freshFile(S.sel);f.status='new';f.res=null;render()}
+ else if(a==='openT'){S.open=id;S.view='incidents';render()}
+ else if(a==='approve')approve(id,b.getAttribute('data-role'));
+ else if(a==='reject')rejectT(id);
+ else if(a==='rollback')rollback(S.inp,Number(b.getAttribute('data-v')));
+ else if(a==='inp'){S.inp=id;S.sel=filesOf(id)[0];render()}
+ else if(a==='tryfeed'){S.view='feeds';render()}
+ else if(a==='tick'){var T=ticketOf(id);if(T&&!T.closed){T.form.tick=!T.form.tick;render()}}});
+document.addEventListener('input',function(e){
+ var t=e.target;
+ if(t.hasAttribute('data-f')){var T=ticketOf(S.open);if(T)T.form[t.getAttribute('data-f')]=t.value}
+ else if(t.hasAttribute('data-r')){S.files[S.sel].F.rows[Number(t.getAttribute('data-r'))][Number(t.getAttribute('data-c'))]=t.value}
+ else if(t.hasAttribute('data-h')){S.files[S.sel].F.cols[Number(t.getAttribute('data-h'))]=t.value}
+ else if(t.hasAttribute('data-foot')){var v=t.value.trim();S.files[S.sel].F.footer=v===''||isNaN(Number(v.replace(/,/g,'')))?null:Number(v.replace(/,/g,''))}
+ else if(t.id==='kbq'){var q=t.value.toLowerCase();Array.prototype.forEach.call(document.querySelectorAll('.kbc'),function(c){c.hidden=q&&c.getAttribute('data-t').indexOf(q)<0})}});
+document.addEventListener('change',function(e){
+ if(e.target.id==='inpsel'){S.inp=e.target.value;S.sel=filesOf(S.inp)[0];render();var s=document.getElementById('inpsel');if(s)s.focus();return}
+ if(e.target.hasAttribute&&e.target.hasAttribute('data-e')){var q=e.target.getAttribute('data-e').split('|');S.e.data[q[0]].sys[q[1]][q[2]]=e.target.value;S.e.checked[q[0]]=false;render();return}
+ if(e.target.id==='up'&&e.target.files&&e.target.files[0]){var fl=e.target.files[0],rd=new FileReader();rd.onload=function(){addUpload(fl.name,String(rd.result))};rd.readAsText(fl)}});
+document.getElementById('reset').addEventListener('click',function(){if(S.busy){toast('Wait for the agents to finish','bad');return}init();render()});
+document.getElementById('speed').addEventListener('click',function(){S.fast=!S.fast;render()});
+setInterval(function(){Array.prototype.forEach.call(document.querySelectorAll('[data-cd]'),function(n){n.textContent=Math.max(0,Math.ceil((Number(n.getAttribute('data-cd'))-Date.now())/1000))+'s'})},250);
+setInterval(function(){Array.prototype.forEach.call(document.querySelectorAll('[data-el]'),function(n){if(!n.getAttribute('data-end'))n.textContent=el(Date.now()-Number(n.getAttribute('data-el')))})},1000);
+init();render();
+</script></body></html>
